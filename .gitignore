@@ -12,3 +12,12 @@ __pycache__/
 *.pyc
 .~lock.*
 .DS_Store
+
+# Android build outputs / local SDK config
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+android/captures/

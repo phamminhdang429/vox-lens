@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VoxLens</string>
+    <string name="app_label">Đọc ảnh thành tiếng</string>
+    <string name="tagline">Đọc ảnh tiếng Việt thành giọng nói</string>
+    <string name="image_hint">Chọn ảnh, dán ảnh hoặc chia sẻ ảnh từ ứng dụng khác</string>
+    <string name="cd_preview">Ảnh đã chọn</string>
+    <string name="btn_pick">Chọn ảnh</string>
+    <string name="btn_paste">Dán ảnh</string>
+    <string name="label_text">Văn bản nhận dạng (có thể sửa)</string>
+    <string name="btn_copy">Sao chép</string>
+    <string name="text_hint">Chữ nhận dạng từ ảnh sẽ hiện ở đây…</string>
+    <string name="btn_speak">Đọc to</string>
+    <string name="btn_stop">Dừng</string>
+    <string name="speed_label">Tốc độ đọc</string>
+
+    <string name="status_ready">Sẵn sàng — chọn ảnh để bắt đầu.</string>
+    <string name="status_tts_loading">Đang khởi tạo giọng đọc tiếng Việt…</string>
+    <string name="status_tts_ready">Giọng đọc tiếng Việt sẵn sàng.</string>
+    <string name="status_tts_ready_offline">Giọng đọc tiếng Việt ngoại tuyến sẵn sàng.</string>
+    <string name="status_tts_ready_online">Giọng đọc tiếng Việt sẵn sàng (đang dùng giọng cần mạng). Vào Cài đặt &gt; Ngôn ngữ &amp; đầu vào &gt; Chuyển văn bản thành giọng nói &gt; Tải dữ liệu giọng nói &gt; Tiếng Việt để đọc offline.</string>
+    <string name="status_tts_need_offline">Chưa có giọng tiếng Việt ngoại tuyến. Vào Cài đặt &gt; Ngôn ngữ &amp; đầu vào &gt; Chuyển văn bản thành giọng nói &gt; Google Speech Services &gt; Tải dữ liệu giọng nói &gt; Tiếng Việt (hoặc bật mạng để dùng giọng online).</string>
+    <string name="status_tts_unavailable">Thiết bị chưa có giọng tiếng Việt. Vào Cài đặt > Ngôn ngữ &amp; đầu vào > Chuyển văn bản thành giọng nói để cài giọng vi-VN.</string>
+    <string name="status_tts_failed">Không khởi tạo được giọng đọc (TextToSpeech).</string>
+    <string name="status_tts_not_ready">Giọng đọc chưa sẵn sàng, thử lại sau ít giây.</string>
+    <string name="status_ocr_reading">Đang nhận dạng chữ…</string>
+    <string name="status_ocr_empty">Không tìm thấy chữ trong ảnh.</string>
+    <string name="status_ocr_done">Đã nhận dạng xong (%1$d ký tự).</string>
+    <string name="status_ocr_error">Lỗi nhận dạng: %1$s</string>
+    <string name="status_image_error">Không mở được ảnh này.</string>
+    <string name="status_not_image">Mục này không phải ảnh.</string>
+    <string name="status_clipboard_empty">Bộ nhớ tạm không có ảnh. Hãy dùng Chọn ảnh.</string>
+    <string name="status_no_text">Chưa có chữ để đọc.</string>
+    <string name="status_speaking">Đang đọc…</string>
+    <string name="status_speak_done">Đọc xong.</string>
+    <string name="status_speak_error">Giọng đọc gặp lỗi.</string>
+    <string name="status_stopped">Đã dừng.</string>
+    <string name="status_copied">Đã sao chép văn bản.</string>
+</resources>

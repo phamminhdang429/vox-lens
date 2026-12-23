@@ -9,7 +9,7 @@ Dán ảnh (Ctrl+V), kéo thả hoặc chọn file ảnh → app nhận dạng c
 
 ## Yêu cầu hệ thống
 
-- Linux (khuyên dùng Ubuntu/Debian) hoặc macOS. Chưa hỗ trợ Windows native (có thể chạy trong WSL2).
+- **Linux, macOS, Windows 10/11 (native, không cần WSL)** cho bản web app chạy tại máy. Ngoài ra có **app Android native (APK)** dùng hoàn toàn ngoại tuyến trên điện thoại (xem mục [Android](#android-apk-native)).
 - **Node.js >= 18** (server chỉ dùng thư viện có sẵn của Node, không cần `npm install`).
 - **ffmpeg** (chuyển WAV → MP3, chỉnh tốc độ đọc).
 - **curl** và **uv** (script cài tự tải `uv` nếu chưa có; `uv` sẽ tự quản lý Python 3.13).
@@ -33,10 +33,21 @@ brew install node ffmpeg tesseract curl
 
 ```bash
 git clone https://github.com/phamminhdang429/vox-lens.git
-cd doc-anh-thanh-tieng
+cd vox-lens
 ./scripts/install.sh
 ./start.sh
 ```
+
+Windows 10/11 (PowerShell, không cần WSL):
+
+```powershell
+git clone https://github.com/phamminhdang429/vox-lens.git
+cd vox-lens
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
+.\start.bat
+```
+
+`install.ps1` tự cài **Node.js LTS** và **ffmpeg** bằng `winget` nếu máy chưa có, cài `uv`, tạo 3 môi trường Python (`.venv\Scripts\python.exe`, `.venv-vieneu\Scripts\python.exe`, `.venv-vietocr\Scripts\python.exe`), cài các thư viện và tải model OCR về `models\vietocr\vgg_transformer.pth` + `tessdata\`. Có thể chạy nhanh bằng nháy đúp `install.bat` rồi `start.bat`. `start.bat` khởi động server tại <http://127.0.0.1:8787> (log ở `server.log`, PID ở `server.pid`) và mở app dưới dạng cửa sổ riêng bằng Chrome/Edge (`--app`). Tạo lối tắt Desktop + Start Menu: `powershell -ExecutionPolicy Bypass -File .\scripts\create-desktop-shortcut.ps1`.
 
 `install.sh` sẽ:
 
@@ -61,6 +72,27 @@ cd doc-anh-thanh-tieng
 2. App tự nhận dạng chữ. Ảnh càng nhiều chữ càng lâu (khoảng 10–30 giây cho một trang đề thi trên CPU); trong lúc chờ có thể bấm **Dừng** để hủy.
 3. Chữ hiện ở khung bên phải, sửa được nếu OCR sai.
 4. App tự tạo giọng đọc và phát luôn — âm thanh bắt đầu sau đoạn đầu tiên (thường vài giây), các đoạn sau được chuẩn bị tiếp trong lúc đang phát. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x, bấm **Đọc to** để đọc lại, **Dừng** để dừng, **Tải MP3** để lưu file (nút tải sẵn sàng khi toàn bộ đoạn đã được tạo xong).
+5. Trên Windows, dừng server nền: `Stop-Process -Id (Get-Content .\server.pid)` (PowerShell).
+
+## Android (APK native, ngoại tuyến)
+
+App Android native nằm trong thư mục [`android/`](android/) (Java, không WebView, không cần server Python/Node, không cần WSL):
+
+- **Android 8.0+ (API 26+)**. APK đã gồm sẵn model OCR **ML Kit Text Recognition v2 (Latin, bundled)** — nhận dạng tiếng Việt có dấu ngay trên máy, không gọi mạng, không cần Google Play Services. Ứng dụng **không xin quyền Internet**.
+- **Giọng đọc:** dùng **TextToSpeech tiếng Việt (`vi-VN`)** của hệ thống Android (Google Speech Services / giọng TTS đã cài trên máy). App tự kiểm tra; nếu máy chưa có giọng `vi-VN`, app hiện hướng dẫn vào **Cài đặt → Ngôn ngữ & đầu vào → Chuyển văn bản thành giọng nói** để tải giọng tiếng Việt (sau khi tải xong, đọc offline bình thường). Tốc độ đọc 0.5x–1.5x.
+- **Cách dùng:** bấm **Chọn ảnh** (hoặc **Dán ảnh** từ bộ nhớ tạm), hoặc chia sẻ/mở ảnh từ app khác (Gallery, Files, Zalo, Chrome…). App OCR ảnh, điền chữ vào khung (sửa được), rồi đọc to. Có **Sao chép**, **Đọc to**, **Dừng**, luôn lưu chữ khi xoay màn hình.
+- **Chất lượng OCR:** ML Kit Latin đọc tốt chữ in tiếng Việt có dấu nhưng không chính xác bằng pipeline VietOCR trên PC; chữ mờ/nghiêng vẫn có thể sai — hãy sửa trực tiếp khung chữ trước khi nghe.
+- **Tải APK:** tải file trong [GitHub Releases](https://github.com/phamminhdang429/vox-lens/releases) (hoặc tự build bên dưới), rồi cài (bật “Cài đặt từ nguồn không xác định”). Khi build debug, APK ký bằng debug key nên cài trực tiếp được.
+- **Tự build:**
+
+  ```bash
+  cd android
+  # Yêu cầu: JDK 17, Android SDK platform 35 + build-tools 35 (ANDROID_HOME hoặc android/local.properties)
+  ./gradlew assembleDebug
+  # APK: app/build/outputs/apk/debug/app-debug.apk
+  ```
+
+  Trên Windows dùng `gradlew.bat assembleDebug`. Build release cần tạo keystore riêng và cấu hình `signingConfigs`.
 
 ## OCR: đã chọn gì và vì sao?
 
@@ -98,7 +130,9 @@ Thử nghiệm trên 6 ảnh tổng hợp (nền tối, ảnh nhỏ, ảnh chụ
 - `vieneu_worker.py` + `.venv-vieneu/`: worker Python giữ model VieNeu-TTS trong RAM, giao tiếp với Node qua JSONL.
 - `edge_synth.py` + `.venv/`: helper gọi `edge-tts` (Python) với `max_retries=0` để lỗi trả về nhanh.
 - `public/`: giao diện web (HTML/CSS/JS thuần, tiếng Việt).
-- `scripts/install.sh`, `scripts/download_models.sh`, `scripts/create-desktop-shortcut.sh`: cài đặt, tải model, tạo lối tắt.
+- `scripts/install.sh`, `scripts/download_models.sh`, `scripts/create-desktop-shortcut.sh`: cài đặt, tải model, tạo lối tắt trên Linux/macOS.
+- `scripts/install.ps1`, `scripts/download_models.ps1`, `scripts/create-desktop-shortcut.ps1`, `start.ps1`, `install.bat`, `start.bat`: bản native cho Windows (PowerShell; tự cài Node.js/ffmpeg bằng `winget` nếu thiếu, dùng `.venv\Scripts\python.exe`).
+- `android/`: **app Android native** (Java, Gradle) — `MainActivity.java` (chọn/dán/chia sẻ ảnh, ML Kit OCR bundled, sửa chữ, TextToSpeech tiếng Việt, tốc độ đọc, sao chép/dừng), `res/` (giao diện, chuỗi tiếng Việt, icon), model OCR nằm sẵn trong thư viện `com.google.mlkit:text-recognition:16.0.1`.
 - `requirements-*.txt`: phiên bản thư viện đã khóa để dễ tái lập.
 
 ## Cài đặt thủ công (nếu không dùng `install.sh`)
@@ -155,6 +189,8 @@ Biến môi trường tùy chọn:
 - Cổng đang bận: `PORT=9000 ./start.sh` (và mở đúng cổng đó).
 - Không chạy được `./start.sh`: kiểm tra quyền thực thi `chmod +x start.sh scripts/*.sh`.
 - **Bảo mật:** app không có đăng nhập và đọc file ảnh do người dùng gửi lên. Chỉ chạy trên `127.0.0.1`; đừng mở ra Internet công khai nếu chưa thêm xác thực/giới hạn.
+- **Windows:** nếu `install.ps1` báo thiếu `winget`, cài Node.js LTS (>= 18) và ffmpeg thủ công rồi chạy lại; nếu PowerShell chặn script, dùng đúng lệnh có `-ExecutionPolicy Bypass`. Xem lỗi server ở `server.log` / `server.err.log`. Nếu `server.log` báo lỗi đường dẫn Python, kiểm tra các thư mục `.venv\Scripts\python.exe`, `.venv-vieneu\Scripts\python.exe`, `.venv-vietocr\Scripts\python.exe` tồn tại (chạy lại `install.ps1`). Dừng server: `Stop-Process -Id (Get-Content .\server.pid)`.
+- **Android:** nếu bấm **Đọc to** mà báo chưa có giọng tiếng Việt ngoại tuyến, vào **Cài đặt → Ngôn ngữ & đầu vào → Chuyển văn bản thành giọng nói → Google Speech Services (hoặc engine TTS đang dùng) → Tải dữ liệu giọng nói → Tiếng Việt**, tải xong rồi mở lại app. Nếu OCR sai dấu, sửa trực tiếp trong khung chữ rồi bấm **Đọc to**; ảnh càng rõ và chữ càng to càng chính xác. App không cần mạng và không có quyền Internet.
 
 ## Giấy phép và ghi công
 
@@ -170,5 +206,6 @@ Các thành phần bên thứ ba (không nằm trong repo, được cài/tải r
 - [Tesseract](https://github.com/tesseract-ocr/tesseract) + `tessdata_fast` — Apache-2.0.
 - [FFmpeg](https://ffmpeg.org/) — LGPL/GPL tùy bản build.
 - [PyTorch](https://pytorch.org/) — BSD-3-Clause.
+- [Google ML Kit Text Recognition v2](https://developers.google.com/ml-kit/vision/text-recognition/v2/android) — thư viện bundled trong app Android, theo điều khoản Google APIs; hoạt động ngoại tuyến, không cần Google Play Services. Giọng đọc Android dùng TextToSpeech của hệ thống (Google Speech Services hoặc engine TTS người dùng cài).
 
 Cảm ơn các tác giả và cộng đồng đã công bố mã nguồn, model mở để dự án này có thể chạy hoàn toàn cục bộ.

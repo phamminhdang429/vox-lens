@@ -41,7 +41,7 @@ def write_protocol(protocol, obj):
     protocol.flush()
 
 
-def stream_vieneu(engine, protocol, req_id, text, voice, out_dir, max_chars):
+def stream_vieneu(engine, protocol, req_id, text, voice, out_dir, max_chars, cancel_file=None):
     """Đọc văn bản thành từng đoạn WAV, giữ nguyên cách chia câu/khoảng nghỉ của VieNeu."""
     import numpy as np
     from vieneu._v3_turbo_engine.rep_history import DEFAULT_REP_WINDOW
@@ -70,7 +70,7 @@ def stream_vieneu(engine, protocol, req_id, text, voice, out_dir, max_chars):
     prev_raw = None
 
     for index, chunk in enumerate(chunks):
-        if CANCEL["flag"]:
+        if CANCEL["flag"] or (cancel_file and os.path.exists(cancel_file)):
             write_protocol(protocol, {"id": req_id, "type": "done", "ok": True, "cancelled": True})
             return
         with contextlib.redirect_stdout(sys.stderr):
@@ -137,7 +137,16 @@ def main() -> int:
                     raise ValueError("thiếu outDir")
                 max_chars = int(req.get("maxChars") or 120)
                 max_chars = max(40, min(256, max_chars))
-                stream_vieneu(engine, protocol, req_id, text, voice, out_dir, max_chars)
+                stream_vieneu(
+                    engine,
+                    protocol,
+                    req_id,
+                    text,
+                    voice,
+                    out_dir,
+                    max_chars,
+                    cancel_file=req.get("cancelFile"),
+                )
                 continue
 
             out_path = req.get("outPath")

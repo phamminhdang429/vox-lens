@@ -8,23 +8,35 @@ import { fileURLToPath } from "node:url";
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const IS_WIN = process.platform === "win32";
 const PUBLIC_DIR = path.join(__dirname, "public");
 const TESSDATA_DIR = path.join(__dirname, "tessdata");
-const EDGE_PYTHON = process.env.EDGE_PYTHON || path.join(__dirname, ".venv", "bin", "python");
+const venvPython = (venvDir, override) =>
+  override ||
+  (IS_WIN
+    ? path.join(__dirname, venvDir, "Scripts", "python.exe")
+    : path.join(__dirname, venvDir, "bin", "python"));
+const EDGE_PYTHON = venvPython(".venv", process.env.EDGE_PYTHON);
+// Buộc Python đọc/ghi UTF-8 kể cả trên Windows (mặc định codepage có thể làm hỏng tiếng Việt).
+const PY_ENV = {
+  ...process.env,
+  PYTHONUTF8: "1",
+  PYTHONIOENCODING: "utf-8",
+  PYTHONUNBUFFERED: "1",
+};
 const EDGE_HELPER = path.join(__dirname, "edge_synth.py");
-const PYTHON3_BIN = process.env.PYTHON3_BIN || "python3";
+const PYTHON3_BIN = process.env.PYTHON3_BIN || (IS_WIN ? "python" : "python3");
 const OCR_PREPROCESS = path.join(__dirname, "ocr_preprocess.py");
-const VIETOCR_PYTHON =
-  process.env.VIETOCR_PYTHON || path.join(__dirname, ".venv-vietocr", "bin", "python");
+const VIETOCR_PYTHON = venvPython(".venv-vietocr", process.env.VIETOCR_PYTHON);
 const VIETOCR_SCRIPT = path.join(__dirname, "ocr_vietocr.py");
 const VIETOCR_WEIGHTS =
   process.env.VIETOCR_WEIGHTS || path.join(__dirname, "models", "vietocr", "vgg_transformer.pth");
 const PREPROCESS_PYTHON = process.env.PREPROCESS_PYTHON || VIETOCR_PYTHON;
-const VIENEU_PYTHON =
-  process.env.VIENEU_PYTHON || path.join(__dirname, ".venv-vieneu", "bin", "python");
+const VIENEU_PYTHON = venvPython(".venv-vieneu", process.env.VIENEU_PYTHON);
 const VIENEU_WORKER = path.join(__dirname, "vieneu_worker.py");
 const GTTS_CLI =
-  process.env.GTTS_CLI || path.join(os.homedir(), ".local", "bin", "gtts-cli");
+  process.env.GTTS_CLI ||
+  path.join(os.homedir(), ".local", "bin", IS_WIN ? "gtts-cli.exe" : "gtts-cli");
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 
@@ -188,7 +200,7 @@ function startOcrWorker() {
   try {
     proc = spawn(VIETOCR_PYTHON, [VIETOCR_SCRIPT, "--worker", "--weights", VIETOCR_WEIGHTS], {
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, PYTHONUNBUFFERED: "1", VIETOCR_WEIGHTS },
+      env: { ...PY_ENV, VIETOCR_WEIGHTS },
     });
   } catch (err) {
     return Promise.reject(err);
@@ -387,6 +399,7 @@ async function handleOcr(req, res) {
         execFileAsync(py, [OCR_PREPROCESS, imgPath, prepPath], {
           timeout: 45000,
           maxBuffer: 10 * 1024 * 1024,
+          env: PY_ENV,
         });
       try {
         await preprocess(PREPROCESS_PYTHON);
@@ -610,7 +623,7 @@ function startVieneuWorker() {
   try {
     proc = spawn(VIENEU_PYTHON, [VIENEU_WORKER], {
       stdio: ["pipe", "pipe", "pipe"],
-      env: { ...process.env, PYTHONUNBUFFERED: "1" },
+      env: PY_ENV,
     });
   } catch (err) {
     return Promise.reject(err);
@@ -767,6 +780,7 @@ async function vieneuStreamOpen(text, voiceName, maxChars, outDir, onMessage) {
   const proc = vieneuProc;
   if (!proc || !proc.stdin.writable) throw new Error("VieNeu worker chưa sẵn sàng");
   const id = vieneuNextId++;
+  const cancelFile = path.join(outDir, `.cancel-${id}`);
   let resolveDone, rejectDone;
   const done = new Promise((resolve, reject) => {
     resolveDone = resolve;
@@ -795,7 +809,15 @@ async function vieneuStreamOpen(text, voiceName, maxChars, outDir, onMessage) {
   entry.resetTimer();
   try {
     proc.stdin.write(
-      JSON.stringify({ id, mode: "stream", text, voice: voiceName, outDir, maxChars }) + "\n"
+      JSON.stringify({
+        id,
+        mode: "stream",
+        text,
+        voice: voiceName,
+        outDir,
+        maxChars,
+        cancelFile,
+      }) + "\n"
     );
   } catch (err) {
     vieneuPending.delete(id);
@@ -803,11 +825,20 @@ async function vieneuStreamOpen(text, voiceName, maxChars, outDir, onMessage) {
     rejectDone(err);
   }
   const cancel = () => {
-    // Báo worker dừng sau đoạn đang đọc; không giết tiến trình để giữ model trong RAM
+    // Báo worker dừng sau đoạn đang đọc; không giết tiến trình để giữ model trong RAM.
+    // Trên Windows không gửi được SIGUSR1 nên worker theo dõi file huỷ trong outDir.
+    if (!vieneuPending.has(id)) return;
     try {
-      if (vieneuPending.has(id)) proc.kill("SIGUSR1");
+      fsp.writeFile(cancelFile, "1").catch(() => {});
     } catch {
       /* ignore */
+    }
+    if (!IS_WIN) {
+      try {
+        proc.kill("SIGUSR1");
+      } catch {
+        /* ignore */
+      }
     }
   };
   return { id, proc, done, cancel };
@@ -872,7 +903,7 @@ async function synthesizeEdgeChunk(
       await execFileAsync(
         EDGE_PYTHON,
         [EDGE_HELPER, voice, rateStr, textPath, outPath],
-        { timeout: timeoutMs, maxBuffer: 10 * 1024 * 1024 }
+        { timeout: timeoutMs, maxBuffer: 10 * 1024 * 1024, env: PY_ENV }
       );
       const buf = await fsp.readFile(outPath);
       if (!buf.length) throw new Error("Edge TTS trả về file rỗng");
