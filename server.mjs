@@ -1009,7 +1009,12 @@ async function synthesizeViaGtts(chunks, rate, tmpDir) {
 // VieNeu chia câu theo ranh giới câu/đoạn rồi đọc từng đoạn: đoạn đầu (~100–120 ký tự)
 // nên có tiếng sau vài giây, không phải chờ đọc xong cả bài. Chất lượng giọng giữ nguyên
 // (cùng model fp32, cùng cách chia câu và khoảng nghỉ như engine.infer).
-const VIENEU_STREAM_MAX_CHARS = 120;
+// 120 ký tự: đủ ngắn để có tiếng đầu sau vài giây, đồng thời các đoạn sau sinh nhanh
+// hơn thời lượng phát nên không bị hụt tiếng giữa chừng. Có thể đổi bằng biến môi trường.
+const VIENEU_STREAM_MAX_CHARS = Math.max(
+  40,
+  Math.min(256, Number(process.env.VIENEU_STREAM_MAX_CHARS) || 120)
+);
 const STREAM_FALLBACK_CHUNK_MAX = 320;
 
 function createAsyncQueue() {

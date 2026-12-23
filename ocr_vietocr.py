@@ -21,6 +21,8 @@ import contextlib
 import json
 import math
 import os
+import re
+import statistics
 import sys
 import time
 from collections import defaultdict
@@ -172,7 +174,256 @@ def recognize_lines(images: list[Image.Image], recognizer) -> list[str]:
     return texts
 
 
-def ocr_image_array(img: np.ndarray, detector, recognizer) -> list[str]:
+# --- Dựng lại bố cục văn bản từ các dòng OCR ---
+# OCR trả về từng dòng vật lý (mỗi dòng xuống hàng là một mục riêng). Nếu đưa
+# thẳng các dòng đó cho TTS, mỗi dòng bị coi là một đoạn văn và bị chèn nghỉ dài,
+# giọng đọc ngắt vụn. Phần dưới gộp các dòng cùng đoạn (dựa trên toạ độ), tách
+# tiêu đề/đầu mục/đoạn văn và đẩy chú thích/hình vẽ sang sau cùng để giữ nhịp đọc
+# tự nhiên mà không sửa nội dung chữ đã nhận dạng.
+
+BULLET_RE = re.compile(r"^(?:[-–—•*▪●○]\s+)")
+SECTION_RE = re.compile(
+    r"^(?:\d+[.)]\s+|[IVXL]+[.)]\s+|[a-zđ][)]\s+|[a-zđ]{2,4}\)\s+)", re.I
+)
+CAPTION_RE = re.compile(r"^Hình\s+\d+", re.I)
+
+
+def _median(values, default=0.0):
+    return statistics.median(values) if values else default
+
+
+def _is_caps_line(text: str) -> bool:
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < 8:
+        return False
+    return sum(1 for c in letters if c.isupper()) / len(letters) >= 0.85
+
+
+def _join_fragments(a: str, b: str) -> str:
+    """Nối hai mảnh chữ; ghép từ bị ngắt dòng bằng dấu gạch nối."""
+    a = a.rstrip()
+    b = b.lstrip()
+    if not a:
+        return b
+    if not b:
+        return a
+    if a.endswith("-") and re.match(r"^[a-zà-ỹ]", b):
+        return a[:-1] + b
+    return a + " " + b
+
+
+def _merge_row_fragments(lines: list[dict], med_h: float) -> list[dict]:
+    """Gộp các mảnh chữ cùng một dòng (chồng lấn dọc và sát nhau ngang)."""
+    items = sorted(
+        (dict(line, text=line["text"].strip()) for line in lines if line["text"].strip()),
+        key=lambda line: ((line["y0"] + line["y1"]) / 2, line["x0"]),
+    )
+    max_gap = max(0.9 * med_h, 8.0)
+    cells: list[dict] = []
+    for item in items:
+        h = item["y1"] - item["y0"]
+        cy = (item["y0"] + item["y1"]) / 2
+        best = None
+        best_dist = 1e9
+        for cell in cells[-12:]:
+            ch = cell["y1"] - cell["y0"]
+            overlap = min(item["y1"], cell["y1"]) - max(item["y0"], cell["y0"])
+            if overlap <= 0.55 * min(h, ch):
+                continue
+            hgap = max(item["x0"] - cell["x1"], cell["x0"] - item["x1"])
+            if hgap > max_gap:
+                continue
+            dist = abs(cy - (cell["y0"] + cell["y1"]) / 2)
+            if dist < best_dist:
+                best = cell
+                best_dist = dist
+        if best is None:
+            cells.append(dict(item))
+            continue
+        left, right = sorted(
+            [(best["x0"], best["text"]), (item["x0"], item["text"])], key=lambda pair: pair[0]
+        )
+        best["text"] = _join_fragments(left[1], right[1])
+        best["x0"] = min(best["x0"], item["x0"])
+        best["x1"] = max(best["x1"], item["x1"])
+        best["y0"] = min(best["y0"], item["y0"])
+        best["y1"] = max(best["y1"], item["y1"])
+    return cells
+
+
+def _largest_gap(cells: list[dict], axis: str):
+    intervals = sorted(
+        ((c["x0"], c["x1"]) if axis == "x" else (c["y0"], c["y1"])) for c in cells
+    )
+    merged: list[list[float]] = []
+    for a, b in intervals:
+        if not merged or a > merged[-1][1]:
+            merged.append([a, b])
+        else:
+            merged[-1][1] = max(merged[-1][1], b)
+    gaps = [
+        (merged[i][0] - merged[i - 1][1], merged[i - 1][1], merged[i][0])
+        for i in range(1, len(merged))
+    ]
+    return max(gaps, default=None)
+
+
+def _split_columns(cells: list[dict], min_x_gap: float, min_y_gap: float) -> list[list[dict]]:
+    """Tách vùng chữ phụ (cột phải, hình vẽ, chú thích) thành các khối theo khoảng trống."""
+    out: list[list[dict]] = []
+    stack = [cells]
+    while stack:
+        group = stack.pop()
+        if len(group) <= 1:
+            out.append(group)
+            continue
+        gx = _largest_gap(group, "x")
+        gy = _largest_gap(group, "y")
+        candidates = []
+        if gx and gx[0] >= min_x_gap:
+            candidates.append((gx[0], "x", gx))
+        if gy and gy[0] >= min_y_gap:
+            candidates.append((gy[0], "y", gy))
+        if not candidates:
+            out.append(group)
+            continue
+        candidates.sort(key=lambda t: (t[0], 1 if t[1] == "x" else 0), reverse=True)
+        _, axis, (_, lo, hi) = candidates[0]
+        mid = (lo + hi) / 2
+        if axis == "x":
+            first = [c for c in group if (c["x0"] + c["x1"]) / 2 < mid]
+            second = [c for c in group if (c["x0"] + c["x1"]) / 2 >= mid]
+        else:
+            first = [c for c in group if (c["y0"] + c["y1"]) / 2 < mid]
+            second = [c for c in group if (c["y0"] + c["y1"]) / 2 >= mid]
+        if not first or not second:
+            out.append(group)
+            continue
+        # Ngăn xếp LIFO: đẩy cột phải trước để cột trái được xử lý trước.
+        stack.append(second)
+        stack.append(first)
+    # stack LIFO ở trên đảo thứ tự nhóm đầu tiên; sắp xếp theo vị trí đọc
+    out.sort(key=lambda g: (min(c["y0"] for c in g), min(c["x0"] for c in g)))
+    return out
+
+
+def _join_cells(cells: list[dict]) -> str:
+    out = ""
+    for cell in cells:
+        out = _join_fragments(out, cell["text"].strip())
+    return re.sub(r"[ \t]+", " ", out).strip()
+
+
+def _group_paragraphs(cells: list[dict], med_h: float) -> list[str]:
+    """Gộp các dòng trong một cột thành đoạn; tách đoạn theo thụt lề, khoảng cách, đầu mục."""
+    if not cells:
+        return []
+    cells = sorted(cells, key=lambda c: ((c["y0"] + c["y1"]) / 2, c["x0"]))
+    x0s = [c["x0"] for c in cells]
+    body_left = _median(x0s, cells[0]["x0"])
+    right = max(c["x1"] for c in cells)
+    left = min(x0s)
+    blocks: list[str] = []
+    cur: list[dict] = []
+    cur_caps = False
+    prev = None
+
+    for original in cells:
+        text = original["text"].strip()
+        if not text:
+            continue
+        cell = dict(original, text=text)
+        caps = _is_caps_line(text)
+        new_block = False
+        is_bullet = bool(BULLET_RE.match(text))
+        is_section = bool(SECTION_RE.match(text)) and not is_bullet
+        is_caption = bool(CAPTION_RE.match(text))
+        if prev is not None:
+            gap = cell["y0"] - prev["y1"]
+            if is_bullet:
+                outdented = cell["x0"] < body_left - 0.35 * med_h
+                prev_ends = prev["text"].rstrip().endswith((".", "!", "?", ":", ";", "…"))
+                if outdented or prev_ends or gap > 0.18 * med_h:
+                    new_block = True
+                else:
+                    # Gạch đầu dòng lạc giữa câu do OCR bắt nhầm nét gạch -> nối tiếp
+                    cell["text"] = BULLET_RE.sub("", text, count=1)
+                    text = cell["text"]
+                    is_bullet = False
+            if is_section or is_caption:
+                new_block = True
+            if caps and cur_caps:
+                new_block = False
+            elif gap > 0.22 * med_h:
+                new_block = True
+            if not (caps and cur_caps):
+                cur_center = (cell["x0"] + cell["x1"]) / 2
+                prev_center = (prev["x0"] + prev["x1"]) / 2
+                if cell["x0"] > body_left + 0.45 * med_h and abs(cur_center - prev_center) > 0.35 * med_h:
+                    new_block = True
+            if cur_caps and not caps:
+                new_block = True
+            if (
+                prev["text"].rstrip().endswith((".", "!", "?", "…"))
+                and prev["x1"] < right - 0.18 * (right - left)
+                and not cur_caps
+                and cell["x0"] > body_left + 0.15 * med_h
+            ):
+                new_block = True
+        if new_block and cur:
+            blocks.append(_join_cells(cur))
+            cur = []
+        cur.append(cell)
+        cur_caps = caps
+        prev = cell
+    if cur:
+        blocks.append(_join_cells(cur))
+    return [block for block in blocks if block.strip()]
+
+
+def reconstruct_layout(lines: list[dict], width: int, height: int) -> str:
+    """Dựng lại đoạn văn từ danh sách dòng OCR có toạ độ (x0, x1, y0, y1)."""
+    items = []
+    for line in lines:
+        text = (line.get("text") or "").strip()
+        if not text:
+            continue
+        x0 = float(line["x0"])
+        x1 = float(line["x1"])
+        y0 = float(line["y0"])
+        y1 = float(line["y1"])
+        if max(x1, y1) <= 1.5:  # toạ độ chuẩn hoá (dùng cho kiểm thử)
+            x0 *= width
+            x1 *= width
+            y0 *= height
+            y1 *= height
+        if re.fullmatch(r"\d{1,3}", text) and (y0 > 0.92 * height or y1 < 0.05 * height):
+            continue  # số trang
+        items.append({"text": text, "x0": x0, "x1": x1, "y0": y0, "y1": y1})
+    if not items:
+        return ""
+
+    med_h = _median([it["y1"] - it["y0"] for it in items], 20.0)
+    cells = _merge_row_fragments(items, med_h)
+    body_left = _median([c["x0"] for c in cells], cells[0]["x0"])
+    side_threshold = body_left + 0.30 * width
+    main = [c for c in cells if c["x0"] <= side_threshold]
+    side = [c for c in cells if c["x0"] > side_threshold]
+
+    paragraphs: list[str] = []
+    if main:
+        paragraphs.extend(_group_paragraphs(main, med_h))
+    if side:
+        blocks = _split_columns(
+            side, min_x_gap=max(0.6 * med_h, 10.0), min_y_gap=max(0.25 * med_h, 6.0)
+        )
+        for block in blocks:
+            paragraphs.extend(_group_paragraphs(block, med_h))
+    return "\n\n".join(paragraphs)
+
+
+def ocr_image_array(img: np.ndarray, detector, recognizer) -> list[dict]:
+    """Nhận dạng ảnh, trả danh sách dòng kèm khung toạ độ (pixel)."""
     res = detector(img)
     if res.boxes is None:
         return []
@@ -195,16 +446,42 @@ def ocr_image_array(img: np.ndarray, detector, recognizer) -> list[str]:
             crop = cv2.copyMakeBorder(
                 crop, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=(0, 0, 0)
             )
-        candidates.append({"cy": cy, "cx": cx, "image": Image.fromarray(crop)})
+        candidates.append(
+            {
+                "cy": cy,
+                "cx": cx,
+                "x0": float(x0),
+                "x1": float(x1),
+                "y0": float(y0),
+                "y1": float(y1),
+                "image": Image.fromarray(crop),
+            }
+        )
 
     # Đọc theo thứ tự trên -> dưới, trái -> phải (làm tròn nhẹ theo tâm dòng)
     candidates.sort(key=lambda it: (round(it["cy"] / 14), it["cx"]))
     images = [it["image"] for it in candidates]
     texts = recognize_lines(images, recognizer)
-    return [text for text in texts if text]
+    lines = []
+    for candidate, text in zip(candidates, texts):
+        text = text.strip()
+        if not text:
+            continue
+        lines.append(
+            {
+                "text": text,
+                "x0": candidate["x0"],
+                "x1": candidate["x1"],
+                "y0": candidate["y0"],
+                "y1": candidate["y1"],
+            }
+        )
+    return lines
 
 
-def ocr_image(path: str, detector, recognizer, preprocess: bool = True) -> list[str]:
+def recognize_image(
+    path: str, detector, recognizer, preprocess: bool = True
+) -> tuple[str, list[dict]]:
     img = None
     if preprocess:
         try:
@@ -213,7 +490,14 @@ def ocr_image(path: str, detector, recognizer, preprocess: bool = True) -> list[
             img = None
     if img is None:
         img = load_image(path)
-    return ocr_image_array(img, detector, recognizer)
+    lines = ocr_image_array(img, detector, recognizer)
+    text = reconstruct_layout(lines, img.shape[1], img.shape[0])
+    return text, lines
+
+
+def ocr_image(path: str, detector, recognizer, preprocess: bool = True) -> list[str]:
+    _, lines = recognize_image(path, detector, recognizer, preprocess=preprocess)
+    return [line["text"] for line in lines]
 
 
 # Giữ tên cũ cho tương thích
@@ -250,10 +534,10 @@ def run_worker(weights: str, config_path: str) -> int:
             if not image:
                 raise ValueError("thiếu image")
             t0 = time.time()
-            lines = ocr_image(
+            text, line_items = recognize_image(
                 image, detector, recognizer, preprocess=bool(req.get("preprocess", True))
             )
-            text = "\n".join(lines).strip()
+            lines = [item["text"] for item in line_items]
             write(
                 {
                     "id": req_id,
@@ -294,14 +578,14 @@ def main() -> int:
     try:
         with contextlib.redirect_stdout(sys.stderr):
             detector, recognizer = build_engine(args.weights, args.config)
-        lines = ocr_image(
+        text, line_items = recognize_image(
             args.image, detector, recognizer, preprocess=not args.no_preprocess
         )
     except Exception as exc:  # noqa: BLE001
         print(f"OCR lỗi: {exc}", file=sys.stderr)
         return 1
 
-    text = "\n".join(lines).strip()
+    lines = [item["text"] for item in line_items]
     print(
         f"[ocr_vietocr] {len(lines)} dòng trong {time.time() - t0:.1f}s",
         file=sys.stderr,

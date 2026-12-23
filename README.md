@@ -45,11 +45,12 @@ cd doc-anh-thanh-tieng
 3. Cài `edge-tts`, `VieNeu-TTS`, `torch` (bản CPU), `rapidocr`, `vietocr`, `onnxruntime`, `gTTS`.
 4. Tải model VietOCR `vgg_transformer.pth` (~145 MB) và dữ liệu Tesseract vào `models/`, `tessdata/`.
 
-`start.sh` khởi động server tại <http://127.0.0.1:8787> (log ở `server.log`) và tự mở trình duyệt nếu có màn hình. Nếu server đã chạy sẵn thì chỉ mở trình duyệt.
+`start.sh` khởi động server tại <http://127.0.0.1:8787> (log ở `server.log`) và tự mở app nếu có màn hình. Nếu server đã chạy sẵn thì chỉ mở app. Trên máy có Chrome/Chromium, app mở dưới dạng cửa sổ riêng (`--app`) không cần gõ URL; máy khác thì mở bằng trình duyệt mặc định.
 
+- **Mở nhanh không cần gõ URL:** chạy `./scripts/create-desktop-shortcut.sh` một lần. Script tạo biểu tượng **Đọc ảnh thành tiếng** ngoài Desktop **và** trong menu ứng dụng (bấm phím Super rồi tìm “Đọc ảnh thành tiếng”). Mỗi lần bấm, `start.sh` tự khởi động server nếu cần rồi mở thẳng app.
+- Chỉ khởi động server, không mở cửa sổ: `./start.sh --no-browser`
 - Đổi cổng: `PORT=9000 ./start.sh`
 - Chạy thủ công: `node server.mjs` rồi mở <http://127.0.0.1:8787>
-- Tạo lối tắt Desktop (Linux): `./scripts/create-desktop-shortcut.sh`
 - Dừng server: `kill "$(cat server.pid)"`
 
 > **Lần chạy đầu tiên:** VieNeu-TTS tải model giọng nói (~500 MB) vào `~/.cache/huggingface/` và mất khoảng 6–10 giây để nạp; sau đó giọng cục bộ sẵn sàng (log có `[tts] VieNeu-TTS cục bộ sẵn sàng.`). Server cũng nạp sẵn model OCR ngay khi khởi động (log có `[ocr] OCR cục bộ (RapidOCR + VietOCR) sẵn sàng.`). Các lần sau không tải lại. Nếu chưa có mạng ở lần đầu, app vẫn dùng được giọng Edge/Google (nếu có mạng tới các dịch vụ đó).
@@ -84,13 +85,13 @@ Thử nghiệm trên 6 ảnh tổng hợp (nền tối, ảnh nhỏ, ảnh chụ
 
 - `server.mjs`: Node.js HTTP server (không cần `npm install`), phục vụ giao diện trong `public/`.
   - `POST /api/ocr`: nhận ảnh → gửi worker OCR thường trú (tiền xử lý chạy luôn trong tiến trình OCR) → RapidOCR + VietOCR; nếu worker lỗi thì chạy một lần bằng CLI, nếu vẫn lỗi/không có chữ thì tự chuyển sang Tesseract (có tiền xử lý bằng `ocr_preprocess.py`). Trả `{ text, engine }`.
-  - `POST /api/tts/stream`: tạo giọng đọc và **phát dần** theo NDJSON (`meta`, `chunk`, `done`, `error`; mỗi `chunk` là một đoạn MP3 mã hoá base64). Với VieNeu, worker chia câu/đoạn theo ranh giới câu rồi đọc từng đoạn (tối đa ~120 ký tự/đoạn), nên đoạn đầu phát ngay khi đọc xong. Nếu yêu cầu bị hủy, server gửi tín hiệu để worker dừng sau đoạn đang đọc mà vẫn giữ model trong RAM. Thứ tự dự phòng giống `/api/tts`.
+  - `POST /api/tts/stream`: tạo giọng đọc và **phát dần** theo NDJSON (`meta`, `chunk`, `done`, `error`; mỗi `chunk` là một đoạn MP3 mã hoá base64). Với VieNeu, worker chia câu/đoạn theo ranh giới câu rồi đọc từng đoạn (tối đa ~120 ký tự/đoạn, đổi bằng `VIENEU_STREAM_MAX_CHARS`), nên đoạn đầu phát ngay khi đọc xong. Nếu yêu cầu bị hủy, server gửi tín hiệu để worker dừng sau đoạn đang đọc mà vẫn giữ model trong RAM. Thứ tự dự phòng giống `/api/tts`.
   - `POST /api/tts`: tạo toàn bộ MP3 một lần (giữ lại để tương thích; giao diện dùng `/api/tts/stream`). Thứ tự ưu tiên theo giọng chọn:
     - Chọn giọng cục bộ (`vieneu:...`): VieNeu-TTS → Edge cùng giới tính → Google TTS.
     - Chọn giọng Edge (`vi-VN-...`): Edge → VieNeu-TTS cùng giới tính → Google TTS.
   - `GET /api/health`: tình trạng server, giọng đọc, `vieneuReady`, `ocrWorkerReady`, `ocrEngine`, `vietocrReady`.
 - `ocr_preprocess.py`: tiền xử lý ảnh bằng PIL (đảo nền tối, autocontrast, phóng to ảnh nhỏ, giới hạn ảnh quá lớn); chỉ dùng cho đường Tesseract dự phòng.
-- `ocr_vietocr.py`: OCR chính. RapidOCR phát hiện các dòng chữ, VietOCR `vgg_transformer` nhận dạng từng dòng theo lô nhóm theo bề rộng ảnh (giữ nguyên kết quả như chạy lần lượt), sắp xếp theo thứ tự đọc trên → dưới, trái → phải và in JSON. Hỗ trợ `--worker` (JSONL, giữ model trong RAM và nạp sẵn khi server khởi động).
+- `ocr_vietocr.py`: OCR chính. RapidOCR phát hiện các dòng chữ, VietOCR `vgg_transformer` nhận dạng từng dòng theo lô nhóm theo bề rộng ảnh (giữ nguyên kết quả như chạy lần lượt), rồi **dựng lại bố cục** từ toạ độ dòng: gộp các dòng cùng đoạn thành một đoạn văn (nối bằng dấu cách, ghép từ ngắt dòng bằng gạch nối), giữ riêng tiêu đề/đầu mục/chú thích và đẩy chữ ở cột phụ/hình vẽ sang sau cùng. Nhờ vậy TTS đọc theo từng đoạn/câu liền mạch thay vì ngắt nghỉ ở mỗi dòng OCR. In JSON `{ text, lines }`. Hỗ trợ `--worker` (JSONL, giữ model trong RAM và nạp sẵn khi server khởi động).
 - `config/vietocr_vgg_transformer.yml`: cấu hình model VietOCR (đóng gói sẵn để không phải tải config từ mạng mỗi lần chạy).
 - `models/vietocr/vgg_transformer.pth`: model VietOCR (tải bằng `scripts/download_models.sh`, **không lưu trong git**).
 - `tessdata/`: dữ liệu Tesseract (`vie.traineddata`, `eng.traineddata`; tải bằng script, **không lưu trong git**).
@@ -134,6 +135,7 @@ Biến môi trường tùy chọn:
 | `VIETOCR_PYTHON` | `.venv-vietocr/bin/python` | Python chạy OCR chính |
 | `VIETOCR_WEIGHTS` | `models/vietocr/vgg_transformer.pth` | Đường dẫn model VietOCR |
 | `VIENEU_PYTHON` | `.venv-vieneu/bin/python` | Python chạy VieNeu-TTS |
+| `VIENEU_STREAM_MAX_CHARS` | `120` | Độ dài tối đa (ký tự) mỗi đoạn khi phát dần giọng VieNeu |
 | `EDGE_PYTHON` | `.venv/bin/python` | Python chạy `edge-tts` |
 | `GTTS_CLI` | `~/.local/bin/gtts-cli` | Đường dẫn `gtts-cli` |
 
