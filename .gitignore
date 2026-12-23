@@ -1,0 +1,14 @@
+# Môi trường Python và model tải tự động (không đưa file nặng/lệ thuộc máy vào git)
+.venv/
+.venv-*/
+models/
+tessdata/*.traineddata
+
+# Log, PID, file tạm
+*.log
+*.pid
+*.tmp
+__pycache__/
+*.pyc
+.~lock.*
+.DS_Store

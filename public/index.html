@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Đọc ảnh thành tiếng</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="header">
+        <div class="logo">📖</div>
+        <div>
+          <h1>Đọc ảnh thành tiếng</h1>
+          <p class="sub">
+            Dán ảnh (Ctrl+V) hoặc kéo thả ảnh vào đây — AI đọc chữ trong ảnh thành giọng nói tiếng Việt.
+          </p>
+        </div>
+      </header>
+
+      <section class="layout">
+        <div class="panel">
+          <div id="dropzone" class="dropzone" tabindex="0" aria-label="Khu vực dán ảnh">
+            <div class="drop-icon" aria-hidden="true">
+              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <path d="M21 15l-4.5-4.5L7 20" />
+              </svg>
+            </div>
+            <p class="drop-title">Dán ảnh vào đây</p>
+            <p class="drop-hint">
+              Nhấn <kbd>Ctrl</kbd> + <kbd>V</kbd> để dán ảnh chụp màn hình / clipboard, hoặc kéo thả file ảnh vào
+            </p>
+            <div class="drop-actions">
+              <button id="pasteBtn" type="button" class="btn secondary">📋 Dán từ clipboard</button>
+              <label class="btn secondary">
+                📁 Chọn ảnh
+                <input id="fileInput" type="file" accept="image/*" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div id="previewWrap" class="preview hidden">
+            <img id="preview" alt="Ảnh đã chọn" />
+          </div>
+
+          <div id="status" class="status" role="status" aria-live="polite">Sẵn sàng — dán ảnh để bắt đầu.</div>
+        </div>
+
+        <div class="panel result-panel">
+          <div class="field">
+            <label for="voice">Giọng đọc</label>
+            <select id="voice">
+              <option value="vieneu:Mai Anh" selected>Nữ — Mai Anh (cục bộ, miền Bắc)</option>
+              <option value="vieneu:Thùy Dung">Nữ — Thùy Dung (cục bộ, miền Nam)</option>
+              <option value="vieneu:Hải Đăng">Nam — Hải Đăng (cục bộ, miền Bắc)</option>
+              <option value="vi-VN-HoaiMyNeural">Nữ — Hoài My (Microsoft Edge, online)</option>
+              <option value="vi-VN-NamMinhNeural">Nam — Nam Minh (Microsoft Edge, online)</option>
+            </select>
+            <p class="hint">Giọng cục bộ chạy ngay trên máy, không phụ thuộc mạng. Giọng Edge là dịch vụ online của Microsoft, có thể lỗi từ một số mạng.</p>
+          </div>
+
+          <div class="field">
+            <label for="speed">Tốc độ: <span id="speedVal">1.0x</span></label>
+            <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1" />
+          </div>
+
+          <label class="check">
+            <input id="autoRead" type="checkbox" checked />
+            Tự động đọc sau khi nhận ảnh
+          </label>
+
+          <div class="field grow">
+            <label for="text">Chữ nhận dạng được (sửa được nếu cần)</label>
+            <textarea
+              id="text"
+              placeholder="Chữ trong ảnh sẽ hiện ở đây…"
+              spellcheck="false"
+            ></textarea>
+          </div>
+
+          <div class="actions">
+            <button id="readBtn" type="button" class="btn primary" disabled>▶ Đọc to</button>
+            <button id="stopBtn" type="button" class="btn danger" disabled>■ Dừng</button>
+            <a id="downloadLink" class="btn secondary disabled" download="doc-voice.mp3" aria-disabled="true">⬇ Tải MP3</a>
+          </div>
+
+          <audio id="player" class="player" controls preload="metadata"></audio>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="alert"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>

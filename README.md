@@ -1,0 +1,170 @@
+# Đọc ảnh thành tiếng
+
+Dán ảnh (Ctrl+V), kéo thả hoặc chọn file ảnh → app nhận dạng chữ tiếng Việt (OCR) rồi đọc to bằng giọng tiếng Việt. Có thể sửa chữ, đổi giọng, đổi tốc độ và tải MP3.
+
+- **OCR ít lỗi dấu nhất trong các phương án đã thử:** RapidOCR phát hiện dòng + **VietOCR vgg_transformer** nhận dạng chữ; Tesseract tiếng Việt làm đường dự phòng.
+- **Giọng mặc định chạy cục bộ trên máy** (VieNeu-TTS v3 Turbo, ONNX): Nữ Mai Anh (miền Bắc), Nữ Thùy Dung (miền Nam), Nam Hải Đăng (miền Bắc). Không phụ thuộc Microsoft/Google, không cần mạng.
+- Vẫn giữ 2 giọng Microsoft Edge (Hoài My, Nam Minh) làm lựa chọn thêm; nếu mạng chặn Edge thì app tự chuyển về giọng cục bộ, rồi cuối cùng mới đến giọng Google tiếng Việt.
+
+## Yêu cầu hệ thống
+
+- Linux (khuyên dùng Ubuntu/Debian) hoặc macOS. Chưa hỗ trợ Windows native (có thể chạy trong WSL2).
+- **Node.js >= 18** (server chỉ dùng thư viện có sẵn của Node, không cần `npm install`).
+- **ffmpeg** (chuyển WAV → MP3, chỉnh tốc độ đọc).
+- **curl** và **uv** (script cài tự tải `uv` nếu chưa có; `uv` sẽ tự quản lý Python 3.13).
+- Ổ đĩa trống khoảng **2.5–3 GB** (3 môi trường Python + model giọng nói + model OCR), RAM tối thiểu khoảng 4 GB.
+- Tesseract là **tùy chọn** (chỉ dùng khi VietOCR lỗi/chưa có model).
+
+Ubuntu/Debian:
+
+```bash
+sudo apt update
+sudo apt install -y nodejs npm ffmpeg tesseract-ocr curl
+```
+
+macOS (Homebrew):
+
+```bash
+brew install node ffmpeg tesseract curl
+```
+
+## Cài đặt nhanh
+
+```bash
+git clone https://github.com/<ten-tai-khoan>/doc-anh-thanh-tieng.git
+cd doc-anh-thanh-tieng
+./scripts/install.sh
+./start.sh
+```
+
+`install.sh` sẽ:
+
+1. Kiểm tra `node`, `ffmpeg`, `curl` (và cảnh báo nếu thiếu `tesseract`).
+2. Cài `uv` nếu chưa có, tạo 3 môi trường Python 3.13: `.venv`, `.venv-vieneu`, `.venv-vietocr`.
+3. Cài `edge-tts`, `VieNeu-TTS`, `torch` (bản CPU), `rapidocr`, `vietocr`, `onnxruntime`, `gTTS`.
+4. Tải model VietOCR `vgg_transformer.pth` (~145 MB) và dữ liệu Tesseract vào `models/`, `tessdata/`.
+
+`start.sh` khởi động server tại <http://127.0.0.1:8787> (log ở `server.log`) và tự mở trình duyệt nếu có màn hình. Nếu server đã chạy sẵn thì chỉ mở trình duyệt.
+
+- Đổi cổng: `PORT=9000 ./start.sh`
+- Chạy thủ công: `node server.mjs` rồi mở <http://127.0.0.1:8787>
+- Tạo lối tắt Desktop (Linux): `./scripts/create-desktop-shortcut.sh`
+- Dừng server: `kill "$(cat server.pid)"`
+
+> **Lần chạy đầu tiên:** VieNeu-TTS tải model giọng nói (~500 MB) vào `~/.cache/huggingface/` và mất khoảng 6–10 giây để nạp; sau đó giọng cục bộ sẵn sàng (log có `[tts] VieNeu-TTS cục bộ sẵn sàng.`). Các lần sau không tải lại. Nếu chưa có mạng ở lần đầu, app vẫn dùng được giọng Edge/Google (nếu có mạng tới các dịch vụ đó).
+
+## Cách dùng
+
+1. Chụp màn hình hoặc copy ảnh, rồi nhấn **Ctrl + V** ngay trên trang web (hoặc kéo thả ảnh / bấm **Chọn ảnh**).
+2. App tự nhận dạng chữ. Ảnh càng nhiều chữ càng lâu (khoảng 10–30 giây cho một trang đề thi trên CPU); trong lúc chờ có thể bấm **Dừng** để hủy.
+3. Chữ hiện ở khung bên phải, sửa được nếu OCR sai.
+4. App tự tạo giọng đọc và phát luôn. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x, bấm **Đọc to** để đọc lại, **Dừng** để dừng, **Tải MP3** để lưu file.
+
+## OCR: đã chọn gì và vì sao?
+
+Thử nghiệm trên 6 ảnh tổng hợp (nền tối, ảnh nhỏ, ảnh chụp, chữ nhỏ, nền xanh) và các ảnh đề thi/ảnh chụp thật:
+
+| Phương án | Nhận xét trên ảnh thật | Kết quả |
+| --- | --- | --- |
+| **RapidOCR det + VietOCR vgg_transformer (greedy)** | Đúng dấu tiếng Việt tốt nhất, đọc đủ dòng; đệm viền cho dòng dài loại bỏ gần hết chữ bịa ở hai đầu | **Chọn làm chính** |
+| VietOCR vgg_seq2seq (PyTorch/ONNX) | Nhanh hơn nhưng nhiều lỗi dấu và từ hơn bản transformer | Không chọn |
+| PaddleOCR PP-OCRv6 (`lang=vi`) + bản fine-tune tiếng Việt | Nhiều lỗi dấu trên ảnh thử (`tőng ket`, `quỷ`, `củng kỷ`) | Không chọn |
+| Tesseract (`vie+eng`, tiền xử lý PIL) | Ổn trên ảnh tổng hợp sạch, nhưng trên ảnh đề thi thật hay mất dấu, sai dấu, bỏ dòng | Giữ làm **dự phòng** |
+
+- Trên 6 ảnh tổng hợp, pipeline mới chỉ sai 4 ký tự (`I/2027` → `1/2027` ở ảnh nhỏ/ảnh chụp/nền tối và thiếu dấu chấm cuối dòng), tương đương Tesseract; đổi lại trên ảnh thật (ảnh chụp đề thi, giấy in, ảnh hơi nghiêng) chất lượng dấu tiếng Việt tốt hơn rõ rệt.
+- Không có OCR nào đúng 100%; ảnh mờ, nghiêng, chữ quá nhỏ hoặc nền phức tạp vẫn có thể sai. Hãy sửa trực tiếp trong khung chữ trước khi nghe nếu cần.
+- Các cải tiến đã áp dụng cho OCR chính:
+  - Tiền xử lý ảnh: đảo nền tối, cân bằng tương phản, phóng to ảnh nhỏ, ghép nền trắng cho ảnh trong suốt.
+  - Dòng quá dài (>= 500 px và tỷ lệ rộng/cao >= 10.5) được đệm viền đen 4–8 px trước khi nhận dạng để tránh model bịa thêm chữ ở hai đầu.
+  - Không dùng beam search (chậm gấp ~3 lần và kém chính xác hơn trên ảnh thật).
+  - Model được nạp với `cnn.pretrained=False` để không tải thêm trọng số ImageNet VGG19 (~548 MB).
+
+## Kiến trúc / thành phần
+
+- `server.mjs`: Node.js HTTP server (không cần `npm install`), phục vụ giao diện trong `public/`.
+  - `POST /api/ocr`: nhận ảnh → gọi `ocr_preprocess.py` → gọi `ocr_vietocr.py` (RapidOCR + VietOCR) → nếu lỗi/không có chữ thì tự chuyển sang Tesseract. Trả `{ text, engine }`.
+  - `POST /api/tts`: tạo MP3. Thứ tự ưu tiên theo giọng chọn:
+    - Chọn giọng cục bộ (`vieneu:...`): VieNeu-TTS → Edge cùng giới tính → Google TTS.
+    - Chọn giọng Edge (`vi-VN-...`): Edge → VieNeu-TTS cùng giới tính → Google TTS.
+  - `GET /api/health`: tình trạng server, giọng đọc, `vieneuReady`, `ocrEngine`, `vietocrReady`.
+- `ocr_preprocess.py`: tiền xử lý ảnh bằng PIL (đảo nền tối, autocontrast, phóng to ảnh nhỏ, giới hạn ảnh quá lớn).
+- `ocr_vietocr.py`: OCR chính. RapidOCR phát hiện các dòng chữ, VietOCR `vgg_transformer` nhận dạng từng dòng, sắp xếp theo thứ tự đọc trên → dưới, trái → phải và in JSON.
+- `config/vietocr_vgg_transformer.yml`: cấu hình model VietOCR (đóng gói sẵn để không phải tải config từ mạng mỗi lần chạy).
+- `models/vietocr/vgg_transformer.pth`: model VietOCR (tải bằng `scripts/download_models.sh`, **không lưu trong git**).
+- `tessdata/`: dữ liệu Tesseract (`vie.traineddata`, `eng.traineddata`; tải bằng script, **không lưu trong git**).
+- `vieneu_worker.py` + `.venv-vieneu/`: worker Python giữ model VieNeu-TTS trong RAM, giao tiếp với Node qua JSONL.
+- `edge_synth.py` + `.venv/`: helper gọi `edge-tts` (Python) với `max_retries=0` để lỗi trả về nhanh.
+- `public/`: giao diện web (HTML/CSS/JS thuần, tiếng Việt).
+- `scripts/install.sh`, `scripts/download_models.sh`, `scripts/create-desktop-shortcut.sh`: cài đặt, tải model, tạo lối tắt.
+- `requirements-*.txt`: phiên bản thư viện đã khóa để dễ tái lập.
+
+## Cài đặt thủ công (nếu không dùng `install.sh`)
+
+```bash
+# 1) Công cụ hệ thống: node >= 18, ffmpeg, curl, tesseract (tùy chọn)
+# 2) uv: https://docs.astral.sh/uv/
+# 3) Các môi trường Python
+uv venv --python 3.13 .venv
+uv venv --python 3.13 .venv-vieneu
+uv venv --python 3.13 .venv-vietocr
+
+uv pip install --python .venv/bin/python -r requirements-edge.txt
+uv pip install --python .venv-vieneu/bin/python -r requirements-vieneu.txt
+
+uv pip install --python .venv-vietocr/bin/python torch==2.16.0 torchvision==0.29.2 \
+  --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python .venv-vietocr/bin/python --no-deps vietocr==0.3.13
+uv pip install --python .venv-vietocr/bin/python -r requirements-vietocr.txt
+
+# 4) gTTS (giọng Google dự phòng cuối, tùy chọn)
+uv tool install gTTS
+
+# 5) Model OCR + dữ liệu Tesseract
+bash scripts/download_models.sh
+```
+
+Biến môi trường tùy chọn:
+
+| Biến | Mặc định | Ý nghĩa |
+| --- | --- | --- |
+| `PORT` | `8787` | Cổng HTTP |
+| `HOST` | `127.0.0.1` | Địa chỉ lắng nghe (chỉ nên để localhost) |
+| `VIETOCR_PYTHON` | `.venv-vietocr/bin/python` | Python chạy OCR chính |
+| `VIETOCR_WEIGHTS` | `models/vietocr/vgg_transformer.pth` | Đường dẫn model VietOCR |
+| `VIENEU_PYTHON` | `.venv-vieneu/bin/python` | Python chạy VieNeu-TTS |
+| `EDGE_PYTHON` | `.venv/bin/python` | Python chạy `edge-tts` |
+| `GTTS_CLI` | `~/.local/bin/gtts-cli` | Đường dẫn `gtts-cli` |
+
+## Về giọng đọc
+
+- Giọng cục bộ VieNeu-TTS sinh giọng hoàn toàn trên CPU của máy, không gửi văn bản đi đâu. Tốc độ đọc được chỉnh bằng `ffmpeg` (`atempo`), xuất MP3 qua `ffmpeg`.
+- Giọng Edge là dịch vụ online miễn phí của Microsoft, không cần API key. Từ một số mạng (đặc biệt IP datacenter/VPN) Microsoft hay ngắt kết nối giữa chừng với lỗi `ConnectionClosedBeforeAudio` (close code 1006) — lỗi từ phía dịch vụ/mạng, không phải do app. Khi đó app tự chuyển sang giọng cục bộ và tạm bỏ qua Edge trong 10 phút (cooldown), sau đó tự thử lại.
+- Giọng Google tiếng Việt (`gtts-cli --lang vi`) chỉ dùng khi cả giọng cục bộ và Edge đều lỗi, cần Internet.
+
+## Xử lý sự cố
+
+- Xem log server: `tail -f server.log`.
+- Log có `[tts] VieNeu-TTS cục bộ sẵn sàng.` là giọng cục bộ đã nạp xong (khoảng 6–10 giây sau khi bật server).
+- `GET /api/health` trả `"vietocrReady": false` hoặc log có `Thiếu model VietOCR`: chạy `bash scripts/download_models.sh`.
+- OCR chậm: ảnh càng nhiều dòng càng lâu; bấm **Dừng** để hủy. Nếu chỉ muốn đọc nhanh, cắt ảnh gọn hơn.
+- OCR sai nhiều: dùng ảnh chụp rõ, chữ to, ít nghiêng; hoặc sửa trực tiếp trong khung chữ rồi bấm **Đọc to**.
+- Cổng đang bận: `PORT=9000 ./start.sh` (và mở đúng cổng đó).
+- Không chạy được `./start.sh`: kiểm tra quyền thực thi `chmod +x start.sh scripts/*.sh`.
+- **Bảo mật:** app không có đăng nhập và đọc file ảnh do người dùng gửi lên. Chỉ chạy trên `127.0.0.1`; đừng mở ra Internet công khai nếu chưa thêm xác thực/giới hạn.
+
+## Giấy phép và ghi công
+
+Mã nguồn của dự án theo giấy phép **MIT** (xem [`LICENSE`](LICENSE)).
+
+Các thành phần bên thứ ba (không nằm trong repo, được cài/tải riêng):
+
+- [VietOCR](https://github.com/pbcquoc/vietocr) và model `vgg_transformer.pth` — Apache-2.0.
+- [RapidOCR](https://github.com/RapidAI/RapidOCR) (model phát hiện PP-OCRv6 det) — Apache-2.0.
+- [VieNeu-TTS](https://github.com/pnnbao97/VieNeu-TTS) — Apache-2.0.
+- [edge-tts](https://github.com/rany2/edge-tts) — LGPL-3.0.
+- [gTTS](https://github.com/pndurette/gTTS) — MIT.
+- [Tesseract](https://github.com/tesseract-ocr/tesseract) + `tessdata_fast` — Apache-2.0.
+- [FFmpeg](https://ffmpeg.org/) — LGPL/GPL tùy bản build.
+- [PyTorch](https://pytorch.org/) — BSD-3-Clause.
+
+Cảm ơn các tác giả và cộng đồng đã công bố mã nguồn, model mở để dự án này có thể chạy hoàn toàn cục bộ.
