@@ -32,7 +32,7 @@ brew install node ffmpeg tesseract curl
 ## Cài đặt nhanh
 
 ```bash
-git clone https://github.com/<ten-tai-khoan>/doc-anh-thanh-tieng.git
+git clone https://github.com/phamminhdang429/vox-lens.git
 cd doc-anh-thanh-tieng
 ./scripts/install.sh
 ./start.sh
