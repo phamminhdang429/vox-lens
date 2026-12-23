@@ -5,6 +5,7 @@ Dán ảnh (Ctrl+V), kéo thả hoặc chọn file ảnh → app nhận dạng c
 - **OCR ít lỗi dấu nhất trong các phương án đã thử:** RapidOCR phát hiện dòng + **VietOCR vgg_transformer** nhận dạng chữ; Tesseract tiếng Việt làm đường dự phòng.
 - **Giọng mặc định chạy cục bộ trên máy** (VieNeu-TTS v3 Turbo, ONNX): Nữ Mai Anh (miền Bắc), Nữ Thùy Dung (miền Nam), Nam Hải Đăng (miền Bắc). Không phụ thuộc Microsoft/Google, không cần mạng.
 - Vẫn giữ 2 giọng Microsoft Edge (Hoài My, Nam Minh) làm lựa chọn thêm; nếu mạng chặn Edge thì app tự chuyển về giọng cục bộ, rồi cuối cùng mới đến giọng Google tiếng Việt.
+- **Nhanh mà vẫn giữ nguyên chất lượng:** model OCR và giọng cục bộ được nạp sẵn trong RAM (không nạp lại mỗi ảnh); giọng đọc được phát dần theo từng câu/đoạn nên nghe được câu đầu sau vài giây thay vì chờ đọc xong cả bài. Cùng model, cùng cách chia câu, cùng dấu câu và tốc độ như trước.
 
 ## Yêu cầu hệ thống
 
@@ -51,14 +52,14 @@ cd doc-anh-thanh-tieng
 - Tạo lối tắt Desktop (Linux): `./scripts/create-desktop-shortcut.sh`
 - Dừng server: `kill "$(cat server.pid)"`
 
-> **Lần chạy đầu tiên:** VieNeu-TTS tải model giọng nói (~500 MB) vào `~/.cache/huggingface/` và mất khoảng 6–10 giây để nạp; sau đó giọng cục bộ sẵn sàng (log có `[tts] VieNeu-TTS cục bộ sẵn sàng.`). Các lần sau không tải lại. Nếu chưa có mạng ở lần đầu, app vẫn dùng được giọng Edge/Google (nếu có mạng tới các dịch vụ đó).
+> **Lần chạy đầu tiên:** VieNeu-TTS tải model giọng nói (~500 MB) vào `~/.cache/huggingface/` và mất khoảng 6–10 giây để nạp; sau đó giọng cục bộ sẵn sàng (log có `[tts] VieNeu-TTS cục bộ sẵn sàng.`). Server cũng nạp sẵn model OCR ngay khi khởi động (log có `[ocr] OCR cục bộ (RapidOCR + VietOCR) sẵn sàng.`). Các lần sau không tải lại. Nếu chưa có mạng ở lần đầu, app vẫn dùng được giọng Edge/Google (nếu có mạng tới các dịch vụ đó).
 
 ## Cách dùng
 
 1. Chụp màn hình hoặc copy ảnh, rồi nhấn **Ctrl + V** ngay trên trang web (hoặc kéo thả ảnh / bấm **Chọn ảnh**).
 2. App tự nhận dạng chữ. Ảnh càng nhiều chữ càng lâu (khoảng 10–30 giây cho một trang đề thi trên CPU); trong lúc chờ có thể bấm **Dừng** để hủy.
 3. Chữ hiện ở khung bên phải, sửa được nếu OCR sai.
-4. App tự tạo giọng đọc và phát luôn. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x, bấm **Đọc to** để đọc lại, **Dừng** để dừng, **Tải MP3** để lưu file.
+4. App tự tạo giọng đọc và phát luôn — âm thanh bắt đầu sau đoạn đầu tiên (thường vài giây), các đoạn sau được chuẩn bị tiếp trong lúc đang phát. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x, bấm **Đọc to** để đọc lại, **Dừng** để dừng, **Tải MP3** để lưu file (nút tải sẵn sàng khi toàn bộ đoạn đã được tạo xong).
 
 ## OCR: đã chọn gì và vì sao?
 
@@ -82,13 +83,14 @@ Thử nghiệm trên 6 ảnh tổng hợp (nền tối, ảnh nhỏ, ảnh chụ
 ## Kiến trúc / thành phần
 
 - `server.mjs`: Node.js HTTP server (không cần `npm install`), phục vụ giao diện trong `public/`.
-  - `POST /api/ocr`: nhận ảnh → gọi `ocr_preprocess.py` → gọi `ocr_vietocr.py` (RapidOCR + VietOCR) → nếu lỗi/không có chữ thì tự chuyển sang Tesseract. Trả `{ text, engine }`.
-  - `POST /api/tts`: tạo MP3. Thứ tự ưu tiên theo giọng chọn:
+  - `POST /api/ocr`: nhận ảnh → gửi worker OCR thường trú (tiền xử lý chạy luôn trong tiến trình OCR) → RapidOCR + VietOCR; nếu worker lỗi thì chạy một lần bằng CLI, nếu vẫn lỗi/không có chữ thì tự chuyển sang Tesseract (có tiền xử lý bằng `ocr_preprocess.py`). Trả `{ text, engine }`.
+  - `POST /api/tts/stream`: tạo giọng đọc và **phát dần** theo NDJSON (`meta`, `chunk`, `done`, `error`; mỗi `chunk` là một đoạn MP3 mã hoá base64). Với VieNeu, worker chia câu/đoạn theo ranh giới câu rồi đọc từng đoạn (tối đa ~120 ký tự/đoạn), nên đoạn đầu phát ngay khi đọc xong. Nếu yêu cầu bị hủy, server gửi tín hiệu để worker dừng sau đoạn đang đọc mà vẫn giữ model trong RAM. Thứ tự dự phòng giống `/api/tts`.
+  - `POST /api/tts`: tạo toàn bộ MP3 một lần (giữ lại để tương thích; giao diện dùng `/api/tts/stream`). Thứ tự ưu tiên theo giọng chọn:
     - Chọn giọng cục bộ (`vieneu:...`): VieNeu-TTS → Edge cùng giới tính → Google TTS.
     - Chọn giọng Edge (`vi-VN-...`): Edge → VieNeu-TTS cùng giới tính → Google TTS.
-  - `GET /api/health`: tình trạng server, giọng đọc, `vieneuReady`, `ocrEngine`, `vietocrReady`.
-- `ocr_preprocess.py`: tiền xử lý ảnh bằng PIL (đảo nền tối, autocontrast, phóng to ảnh nhỏ, giới hạn ảnh quá lớn).
-- `ocr_vietocr.py`: OCR chính. RapidOCR phát hiện các dòng chữ, VietOCR `vgg_transformer` nhận dạng từng dòng, sắp xếp theo thứ tự đọc trên → dưới, trái → phải và in JSON.
+  - `GET /api/health`: tình trạng server, giọng đọc, `vieneuReady`, `ocrWorkerReady`, `ocrEngine`, `vietocrReady`.
+- `ocr_preprocess.py`: tiền xử lý ảnh bằng PIL (đảo nền tối, autocontrast, phóng to ảnh nhỏ, giới hạn ảnh quá lớn); chỉ dùng cho đường Tesseract dự phòng.
+- `ocr_vietocr.py`: OCR chính. RapidOCR phát hiện các dòng chữ, VietOCR `vgg_transformer` nhận dạng từng dòng theo lô nhóm theo bề rộng ảnh (giữ nguyên kết quả như chạy lần lượt), sắp xếp theo thứ tự đọc trên → dưới, trái → phải và in JSON. Hỗ trợ `--worker` (JSONL, giữ model trong RAM và nạp sẵn khi server khởi động).
 - `config/vietocr_vgg_transformer.yml`: cấu hình model VietOCR (đóng gói sẵn để không phải tải config từ mạng mỗi lần chạy).
 - `models/vietocr/vgg_transformer.pth`: model VietOCR (tải bằng `scripts/download_models.sh`, **không lưu trong git**).
 - `tessdata/`: dữ liệu Tesseract (`vie.traineddata`, `eng.traineddata`; tải bằng script, **không lưu trong git**).
@@ -144,7 +146,7 @@ Biến môi trường tùy chọn:
 ## Xử lý sự cố
 
 - Xem log server: `tail -f server.log`.
-- Log có `[tts] VieNeu-TTS cục bộ sẵn sàng.` là giọng cục bộ đã nạp xong (khoảng 6–10 giây sau khi bật server).
+- Log có `[tts] VieNeu-TTS cục bộ sẵn sàng.` là giọng cục bộ đã nạp xong (khoảng 6–10 giây sau khi bật server). Tương tự, log có `[ocr] OCR cục bộ (RapidOCR + VietOCR) sẵn sàng.` là model OCR đã nạp xong.
 - `GET /api/health` trả `"vietocrReady": false` hoặc log có `Thiếu model VietOCR`: chạy `bash scripts/download_models.sh`.
 - OCR chậm: ảnh càng nhiều dòng càng lâu; bấm **Dừng** để hủy. Nếu chỉ muốn đọc nhanh, cắt ảnh gọn hơn.
 - OCR sai nhiều: dùng ảnh chụp rõ, chữ to, ít nghiêng; hoặc sửa trực tiếp trong khung chữ rồi bấm **Đọc to**.

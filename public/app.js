@@ -22,6 +22,7 @@ let audioUrl = null;
 let ocrController = null;
 let ttsController = null;
 let toastTimer = null;
+let streamPlayback = null;
 
 function setStatus(message, kind = "") {
   statusEl.textContent = message;
@@ -43,7 +44,20 @@ function updateButtons() {
   stopBtn.disabled = !(ocrController || generating || canStopAudio);
 }
 
+function disposeStreamPlayback() {
+  if (!streamPlayback) return;
+  for (const url of streamPlayback.urls) {
+    try {
+      URL.revokeObjectURL(url);
+    } catch {
+      /* ignore */
+    }
+  }
+  streamPlayback = null;
+}
+
 function resetAudio() {
+  disposeStreamPlayback();
   player.pause();
   player.removeAttribute("src");
   player.load();
@@ -87,6 +101,66 @@ function cancelPending() {
   }
 }
 
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function notifyFallback(usedVoice) {
+  const labels = {
+    gtts: "Google tiếng Việt",
+    "vi-VN-HoaiMyNeural": "Hoài My (Edge)",
+    "vi-VN-NamMinhNeural": "Nam Minh (Edge)",
+    "vieneu:Mai Anh": "Mai Anh (cục bộ)",
+    "vieneu:Thùy Dung": "Thùy Dung (cục bộ)",
+    "vieneu:Hải Đăng": "Hải Đăng (cục bộ)",
+  };
+  const label = labels[usedVoice] || usedVoice || "khác";
+  if (usedVoice === "gtts") {
+    toast("Giọng đang bận, tạm đọc bằng giọng Google tiếng Việt.");
+  } else {
+    toast(`Giọng đang bận, tạm chuyển sang giọng ${label}.`);
+  }
+}
+
+/* ---------- Phát dần theo từng đoạn ---------- */
+
+function loadStreamChunk(playback, index, shouldPlay) {
+  if (streamPlayback !== playback || !playback.chunks[index]) return;
+  playback.current = index;
+  playback.waitingForNext = false;
+  playback.switchingUntil = Date.now() + 300;
+  const url = URL.createObjectURL(playback.chunks[index]);
+  playback.urls.push(url);
+  player.src = url;
+  player.load();
+  if (shouldPlay) {
+    const attempt = player.play();
+    if (attempt && typeof attempt.catch === "function") {
+      attempt.catch(() => {
+        if (streamPlayback !== playback) return;
+        playback.wanting = false;
+        setStatus("Đã có giọng đọc. Bấm ▶ trên trình phát để nghe.", "ok");
+        updateButtons();
+      });
+    }
+  }
+  updateButtons();
+}
+
+function pushStreamChunk(playback, bytes) {
+  const index = playback.chunks.length;
+  playback.chunks.push(new Blob([bytes], { type: "audio/mpeg" }));
+  playback.parts.push(bytes);
+  if (index === 0 && playback.current === -1) {
+    loadStreamChunk(playback, 0, playback.wanting);
+  } else if (playback.waitingForNext && playback.current + 1 === index) {
+    loadStreamChunk(playback, index, playback.wanting);
+  }
+}
+
 async function handleImage(blob) {
   if (!blob || (blob.type && !blob.type.startsWith("image/"))) {
     toast("Chỉ hỗ trợ file ảnh (PNG, JPG, WEBP, BMP, GIF, TIFF).");
@@ -106,7 +180,7 @@ async function handleImage(blob) {
 
   const controller = new AbortController();
   ocrController = controller;
-  setStatus("Đang nhận dạng chữ trong ảnh… (ảnh nhiều chữ có thể mất 10–30 giây)", "busy");
+  setStatus("Đang nhận dạng chữ trong ảnh…", "busy");
   updateButtons();
 
   try {
@@ -159,18 +233,34 @@ async function speak() {
   ttsController = controller;
 
   // Dừng âm thanh cũ (nếu có) trước khi tạo bản mới
-  player.pause();
-  player.removeAttribute("src");
-  player.load();
+  resetAudio();
 
   const speed = Number(speedEl.value) || 1;
   const rate = Math.round((speed - 1) * 100);
 
-  setStatus("Đang tạo giọng đọc…", "busy");
+  const playback = {
+    chunks: [],
+    urls: [],
+    parts: [],
+    current: -1,
+    total: null,
+    done: false,
+    wanting: true,
+    waitingForNext: false,
+    switchingUntil: 0,
+    hadError: false,
+  };
+  streamPlayback = playback;
+
+  const isCurrent = () =>
+    !controller.signal.aborted && ttsController === controller && streamPlayback === playback;
+
+  setStatus("Đang chuẩn bị giọng đọc…", "busy");
   updateButtons();
 
+  let reader = null;
   try {
-    const res = await fetch("/api/tts", {
+    const res = await fetch("/api/tts/stream", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -181,55 +271,120 @@ async function speak() {
       signal: controller.signal,
     });
     if (!res.ok) throw new Error(await errorMessage(res));
-    const fallbackVoice = res.headers.get("X-Voice-Fallback") === "1";
-    const usedVoice = res.headers.get("X-Voice-Used") || "";
-    const blob = await res.blob();
-    if (controller.signal.aborted) return;
+    if (!isCurrent()) return;
 
-    ttsController = null;
-    if (fallbackVoice) {
-      const labels = {
-        gtts: "Google tiếng Việt",
-        "vi-VN-HoaiMyNeural": "Hoài My (Edge)",
-        "vi-VN-NamMinhNeural": "Nam Minh (Edge)",
-        "vieneu:Mai Anh": "Mai Anh (cục bộ)",
-        "vieneu:Thùy Dung": "Thùy Dung (cục bộ)",
-        "vieneu:Hải Đăng": "Hải Đăng (cục bộ)",
-      };
-      const label = labels[usedVoice] || usedVoice || "khác";
-      if (usedVoice === "gtts") {
-        toast("Giọng đang bận, tạm đọc bằng giọng Google tiếng Việt.");
-      } else {
-        toast(`Giọng đang bận, tạm chuyển sang giọng ${label}.`);
+    reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    const handleEvent = (event) => {
+      if (!isCurrent()) return;
+      if (event.type === "meta") {
+        playback.total = event.total ?? null;
+        if (event.fallback) notifyFallback(event.voice || "");
+      } else if (event.type === "chunk") {
+        pushStreamChunk(playback, base64ToBytes(event.audio));
+      } else if (event.type === "done") {
+        playback.done = true;
+        if (playback.parts.length) {
+          setDownload(new Blob(playback.parts, { type: "audio/mpeg" }));
+        }
+        updateButtons();
+      } else if (event.type === "error") {
+        throw new Error(event.message || "Không tạo được giọng đọc.");
+      }
+    };
+
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (!isCurrent()) {
+        reader.cancel().catch(() => {});
+        return;
+      }
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, idx).trim();
+        buffer = buffer.slice(idx + 1);
+        if (!line) continue;
+        let event;
+        try {
+          event = JSON.parse(line);
+        } catch {
+          continue;
+        }
+        handleEvent(event);
+        if (!isCurrent()) {
+          reader.cancel().catch(() => {});
+          return;
+        }
       }
     }
-    setDownload(blob);
-    player.src = audioUrl;
-    player.load();
-    updateButtons();
-
-    try {
-      await player.play();
-      setStatus("Đang phát…", "ok");
-    } catch {
-      setStatus("Đã tạo xong giọng đọc. Bấm ▶ trên trình phát để nghe.", "ok");
+    buffer += decoder.decode();
+    if (buffer.trim() && isCurrent()) {
+      try {
+        handleEvent(JSON.parse(buffer));
+      } catch (err) {
+        if (err instanceof SyntaxError) {
+          /* bỏ dòng cuối bị cắt */
+        } else {
+          throw err;
+        }
+      }
     }
+    if (!isCurrent()) return;
+
+    if (!playback.chunks.length) {
+      throw new Error("Không tạo được giọng đọc. Hãy thử lại.");
+    }
+    if (!playback.done) {
+      playback.done = true;
+      setDownload(new Blob(playback.parts, { type: "audio/mpeg" }));
+    }
+    ttsController = null;
     updateButtons();
   } catch (err) {
     if (err?.name === "AbortError") return;
+    if (!isCurrent()) return;
     ttsController = null;
+    playback.hadError = true;
+    playback.done = true;
     const message = err?.message || "Không tạo được giọng đọc. Kiểm tra mạng rồi thử lại.";
+    if (!playback.chunks.length) {
+      resetAudio();
+    } else {
+      setDownload(new Blob(playback.parts, { type: "audio/mpeg" }));
+    }
     setStatus(message, "error");
     toast(message);
     updateButtons();
+  } finally {
+    if (reader && controller.signal.aborted) {
+      reader.cancel().catch(() => {});
+    }
   }
 }
 
 function stopAll() {
-  const wasDoing = ocrController || ttsController || !player.paused;
+  const wasDoing =
+    ocrController || ttsController || !player.paused || (streamPlayback && !player.ended);
   cancelPending();
-  player.pause();
-  if (player.currentTime > 0) player.currentTime = 0;
+  const playback = streamPlayback;
+  if (playback) {
+    playback.wanting = false;
+    playback.done = true;
+    playback.waitingForNext = false;
+    if (playback.chunks.length) {
+      loadStreamChunk(playback, 0, false);
+    } else {
+      player.pause();
+      if (player.currentTime > 0) player.currentTime = 0;
+    }
+  } else {
+    player.pause();
+    if (player.currentTime > 0) player.currentTime = 0;
+  }
   if (wasDoing) setStatus("Đã dừng.", "");
   updateButtons();
 }
@@ -319,16 +474,38 @@ speedEl.addEventListener("input", () => {
 });
 
 player.addEventListener("play", () => {
+  if (streamPlayback) streamPlayback.wanting = true;
   setStatus("Đang phát…", "ok");
   updateButtons();
 });
 
 player.addEventListener("pause", () => {
+  const playback = streamPlayback;
+  if (playback && Date.now() < playback.switchingUntil) return;
+  if (playback && !player.ended) playback.wanting = false;
   if (!player.ended && player.currentTime > 0) setStatus("Đã tạm dừng.", "");
   updateButtons();
 });
 
 player.addEventListener("ended", () => {
+  const playback = streamPlayback;
+  if (playback && !playback.hadError) {
+    if (playback.current + 1 < playback.chunks.length) {
+      loadStreamChunk(playback, playback.current + 1, true);
+      return;
+    }
+    if (!playback.done) {
+      playback.waitingForNext = true;
+      playback.wanting = true;
+      setStatus("Đang chuẩn bị đoạn tiếp theo…", "busy");
+      updateButtons();
+      return;
+    }
+  }
+  if (playback && playback.hadError) {
+    updateButtons();
+    return;
+  }
   setStatus("Đã đọc xong.", "ok");
   updateButtons();
 });
@@ -336,6 +513,7 @@ player.addEventListener("ended", () => {
 window.addEventListener("beforeunload", () => {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   if (audioUrl) URL.revokeObjectURL(audioUrl);
+  disposeStreamPlayback();
 });
 
 updateButtons();
