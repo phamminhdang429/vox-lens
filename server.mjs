@@ -1143,7 +1143,7 @@ async function openVieneuSession(text, voiceName, rate, tmpDir, state) {
     voice: `vieneu:${voiceName}`,
     fallback: false,
     total,
-    first,
+    first: { buf: first, text: firstMsg.text ?? null },
     async next() {
       if (ended) return null;
       for (;;) {
@@ -1153,11 +1153,12 @@ async function openVieneuSession(text, voiceName, rate, tmpDir, state) {
           return null;
         }
         if (msg.type === "chunk") {
-          return await wavToStreamMp3(
+          const buf = await wavToStreamMp3(
             msg.outPath,
             path.join(tmpDir, `vw-${msg.index}.mp3`),
             rate
           );
+          return { buf, text: msg.text ?? null };
         }
       }
     },
@@ -1209,11 +1210,12 @@ async function openEdgeSession(text, requestedVoice, rateStr, tmpDir, state) {
     voice,
     fallback,
     total: chunks.length,
-    first,
+    first: { buf: first, text: chunks[0] },
     async next() {
       if (index >= chunks.length) return null;
       const i = index++;
-      return await synthesizeEdgeChunk(chunks[i], voice, rateStr, outPath(), 1);
+      const buf = await synthesizeEdgeChunk(chunks[i], voice, rateStr, outPath(), 1);
+      return { buf, text: chunks[i] };
     },
     close() {},
   };
@@ -1229,11 +1231,12 @@ async function openGttsSession(text, rate, tmpDir) {
     voice: "gtts",
     fallback: true,
     total: chunks.length,
-    first,
+    first: { buf: first, text: chunks[0] },
     async next() {
       if (index >= chunks.length) return null;
       const i = index++;
-      return await synthesizeGttsChunk(chunks[i], speed, tmpDir, `s${i}`);
+      const buf = await synthesizeGttsChunk(chunks[i], speed, tmpDir, `s${i}`);
+      return { buf, text: chunks[i] };
     },
     close() {},
   };
@@ -1333,17 +1336,19 @@ async function handleTtsStream(req, res) {
       type: "chunk",
       index,
       total: session.total ?? null,
-      audio: session.first.toString("base64"),
+      text: session.first.text ?? null,
+      audio: session.first.buf.toString("base64"),
     });
     index++;
     while (!state.clientGone) {
-      const buf = await session.next();
-      if (!buf) break;
+      const chunk = await session.next();
+      if (!chunk) break;
       writeEvent({
         type: "chunk",
         index,
         total: session.total ?? null,
-        audio: buf.toString("base64"),
+        text: chunk.text ?? null,
+        audio: chunk.buf.toString("base64"),
       });
       index++;
     }

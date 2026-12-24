@@ -67,22 +67,32 @@
             <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1" />
           </div>
 
-          <label class="check">
-            <input id="autoRead" type="checkbox" checked />
-            Tự động đọc sau khi nhận ảnh
-          </label>
+          <div class="options-row">
+            <label class="check">
+              <input id="autoRead" type="checkbox" checked />
+              Tự động đọc sau khi nhận ảnh
+            </label>
+            <button id="historyBtn" type="button" class="btn secondary small">🕘 Lịch sử</button>
+          </div>
 
           <div class="field grow">
-            <label for="text">Chữ nhận dạng được (sửa được nếu cần)</label>
-            <textarea
-              id="text"
-              placeholder="Chữ trong ảnh sẽ hiện ở đây…"
-              spellcheck="false"
-            ></textarea>
+            <div class="field-head">
+              <label for="text">Chữ nhận dạng được (sửa được nếu cần)</label>
+              <button id="copyBtn" type="button" class="btn secondary small" disabled>📋 Sao chép</button>
+            </div>
+            <div id="textWrap" class="text-wrap">
+              <div id="textMirror" class="text-mirror" aria-hidden="true"></div>
+              <textarea
+                id="text"
+                placeholder="Chữ trong ảnh sẽ hiện ở đây…"
+                spellcheck="false"
+              ></textarea>
+            </div>
           </div>
 
           <div class="actions">
             <button id="readBtn" type="button" class="btn primary" disabled>▶ Đọc to</button>
+            <button id="pauseBtn" type="button" class="btn secondary" disabled>⏸ Tạm dừng</button>
             <button id="stopBtn" type="button" class="btn danger" disabled>■ Dừng</button>
             <a id="downloadLink" class="btn secondary disabled" download="doc-voice.mp3" aria-disabled="true">⬇ Tải MP3</a>
           </div>
@@ -91,6 +101,19 @@
         </div>
       </section>
     </main>
+
+    <div id="historyOverlay" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2 id="historyTitle">Lịch sử đọc</h2>
+          <button id="historyClose" type="button" class="btn secondary small">Đóng</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+        <div class="modal-foot">
+          <button id="historyClear" type="button" class="btn danger small">Xóa lịch sử</button>
+        </div>
+      </div>
+    </div>
 
     <div id="toast" class="toast" role="alert"></div>
     <script src="/app.js"></script>

@@ -97,6 +97,7 @@ def stream_vieneu(engine, protocol, req_id, text, voice, out_dir, max_chars, can
                 "index": index,
                 "total": len(chunks),
                 "outPath": out_path,
+                "text": chunk,
             },
         )
 

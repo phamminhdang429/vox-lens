@@ -11,11 +11,19 @@ const speedEl = $("speed");
 const speedVal = $("speedVal");
 const autoReadEl = $("autoRead");
 const textEl = $("text");
+const copyBtn = $("copyBtn");
 const readBtn = $("readBtn");
+const pauseBtn = $("pauseBtn");
 const stopBtn = $("stopBtn");
 const downloadLink = $("downloadLink");
 const player = $("player");
 const toastEl = $("toast");
+const historyBtn = $("historyBtn");
+const historyOverlay = $("historyOverlay");
+const historyList = $("historyList");
+const historyClose = $("historyClose");
+const historyClear = $("historyClear");
+const textMirror = $("textMirror");
 
 let previewUrl = null;
 let audioUrl = null;
@@ -23,6 +31,11 @@ let ocrController = null;
 let ttsController = null;
 let toastTimer = null;
 let streamPlayback = null;
+let paused = false;
+let mirrorRange = null;
+
+const HISTORY_KEY = "voxlens.history.v1";
+const PREFS_KEY = "voxlens.prefs.v1";
 
 function setStatus(message, kind = "") {
   statusEl.textContent = message;
@@ -36,16 +49,243 @@ function toast(message, ms = 3200) {
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
 }
 
+/* ---------- Tô sáng câu đang đọc (mirror sau textarea) ---------- */
+
+function renderTextMirror(range) {
+  const text = textEl.value;
+  textMirror.replaceChildren();
+  let mark = null;
+  if (range && range.start >= 0 && range.end <= text.length && range.end > range.start) {
+    textMirror.appendChild(document.createTextNode(text.slice(0, range.start)));
+    mark = document.createElement("mark");
+    mark.textContent = text.slice(range.start, range.end);
+    textMirror.appendChild(mark);
+    textMirror.appendChild(document.createTextNode(text.slice(range.end)));
+  } else {
+    textMirror.textContent = text;
+  }
+  textMirror.scrollTop = textEl.scrollTop;
+  return mark;
+}
+
+function setHighlightRange(range) {
+  mirrorRange = range;
+  const mark = renderTextMirror(range);
+  if (mark) {
+    const top = mark.offsetTop;
+    const bottom = top + mark.offsetHeight;
+    if (top < textEl.scrollTop + 12 || bottom > textEl.scrollTop + textEl.clientHeight - 12) {
+      textEl.scrollTop = Math.max(0, top - textEl.clientHeight * 0.25);
+      textMirror.scrollTop = textEl.scrollTop;
+    }
+  }
+}
+
+function makeLocator(source) {
+  let norm = "";
+  const map = [];
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (!/\s/.test(ch)) {
+      norm += ch.toLowerCase();
+      map.push(i);
+    }
+  }
+  return { norm, map };
+}
+
+function findChunkRange(playback, chunkText, index) {
+  if (!playback.loc || !chunkText) return null;
+  if (playback.ranges[index]) return playback.ranges[index];
+  const needle = String(chunkText).toLowerCase().replace(/\s+/g, "");
+  if (!needle) return null;
+  let pos = playback.loc.norm.indexOf(needle, playback.cursor);
+  if (pos < 0) return null;
+  playback.cursor = pos + needle.length;
+  const map = playback.loc.map;
+  const range = {
+    start: playback.baseOffset + map[pos],
+    end: playback.baseOffset + map[pos + needle.length - 1] + 1,
+  };
+  playback.ranges[index] = range;
+  return range;
+}
+
+function getSelectedRange() {
+  const start = textEl.selectionStart;
+  const end = textEl.selectionEnd;
+  if (typeof start !== "number" || typeof end !== "number" || end <= start) return null;
+  const slice = textEl.value.slice(start, end);
+  if (!slice.trim()) return null;
+  return { start, end, text: slice };
+}
+
+function playStatusLabel(playback) {
+  if (playback && playback.total && playback.total > 1 && playback.current >= 0) {
+    return `Đang phát… (${playback.current + 1}/${playback.total})`;
+  }
+  return "Đang phát…";
+}
+
+function highlightChunk(playback, index) {
+  if (!playback || playback !== streamPlayback) return;
+  if (textEl.value !== playback.rawText) return;
+  const chunkText = playback.texts[index];
+  if (!chunkText) {
+    setHighlightRange(null);
+    return;
+  }
+  const range = findChunkRange(playback, chunkText, index);
+  setHighlightRange(range);
+}
+
+/* ---------- Lịch sử đọc ---------- */
+
+function loadHistory() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((e) => e && typeof e.text === "string" && e.text.trim())
+      .map((e) => ({ text: e.text, ts: Number(e.ts) || Date.now() }));
+  } catch {
+    return [];
+  }
+}
+
+function persistHistory(list) {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+  } catch {
+    /* localStorage có thể bị chặn hoặc đầy */
+  }
+}
+
+function saveHistoryEntry(text) {
+  const value = String(text || "").trim();
+  if (!value) return;
+  const list = loadHistory().filter((e) => e.text !== value);
+  list.unshift({ text: value, ts: Date.now() });
+  persistHistory(list.slice(0, 30));
+}
+
+function formatHistoryTime(ts) {
+  try {
+    return new Date(ts).toLocaleString("vi-VN", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function renderHistoryModal() {
+  const list = loadHistory();
+  historyList.replaceChildren();
+  if (!list.length) {
+    const empty = document.createElement("div");
+    empty.className = "history-empty";
+    empty.textContent = "Chưa có lịch sử. Ảnh nhận dạng xong sẽ được lưu tại đây.";
+    historyList.appendChild(empty);
+    return;
+  }
+  for (const entry of list) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "history-item";
+    const time = document.createElement("span");
+    time.className = "history-time";
+    time.textContent = formatHistoryTime(entry.ts);
+    const snippet = document.createElement("span");
+    snippet.className = "history-snippet";
+    const oneLine = entry.text.replace(/\s+/g, " ").trim();
+    snippet.textContent = oneLine.length > 220 ? oneLine.slice(0, 220) + "…" : oneLine;
+    item.append(time, snippet);
+    item.addEventListener("click", () => {
+      textEl.value = entry.text;
+      setHighlightRange(null);
+      updateButtons();
+      closeHistory();
+      setStatus("Đã mở từ lịch sử. Bấm “Đọc to” để nghe.", "ok");
+    });
+    historyList.appendChild(item);
+  }
+}
+
+function openHistory() {
+  renderHistoryModal();
+  historyOverlay.classList.remove("hidden");
+}
+
+function closeHistory() {
+  historyOverlay.classList.add("hidden");
+}
+
+/* ---------- Lưu tùy chọn ---------- */
+
+function loadPrefs() {
+  try {
+    const prefs = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+    if (typeof prefs.voice === "string" && Array.from(voiceEl.options).some((o) => o.value === prefs.voice)) {
+      voiceEl.value = prefs.voice;
+    }
+    if (typeof prefs.speed === "number" && prefs.speed >= 0.5 && prefs.speed <= 1.5) {
+      speedEl.value = String(prefs.speed);
+    }
+    if (typeof prefs.autoRead === "boolean") {
+      autoReadEl.checked = prefs.autoRead;
+    }
+  } catch {
+    /* ignore */
+  }
+  updateSpeedLabel();
+}
+
+function savePrefs() {
+  try {
+    localStorage.setItem(
+      PREFS_KEY,
+      JSON.stringify({
+        voice: voiceEl.value,
+        speed: Number(speedEl.value) || 1,
+        autoRead: autoReadEl.checked,
+      })
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+function updateSpeedLabel() {
+  const value = Number(speedEl.value);
+  speedVal.textContent = value.toFixed(2).replace(/0$/, "") + "x";
+}
+
 function updateButtons() {
   const hasText = textEl.value.trim().length > 0;
+  const hasSelection = !!getSelectedRange();
   const generating = !!ttsController;
   const canStopAudio = !player.ended && (!player.paused || player.currentTime > 0);
+  copyBtn.disabled = !hasText;
   readBtn.disabled = !hasText || generating;
-  stopBtn.disabled = !(ocrController || generating || canStopAudio);
+  readBtn.textContent = hasSelection ? "▶ Đọc đoạn chọn" : "▶ Đọc to";
+  stopBtn.disabled = !(ocrController || generating || canStopAudio || paused);
+  const canPause =
+    !!streamPlayback &&
+    streamPlayback.chunks.length > 0 &&
+    !streamPlayback.stopped &&
+    (paused || generating || !player.paused);
+  pauseBtn.disabled = !canPause;
+  pauseBtn.textContent = paused ? "▶ Tiếp tục" : "⏸ Tạm dừng";
 }
 
 function disposeStreamPlayback() {
   if (!streamPlayback) return;
+  streamPlayback.stopped = true;
   for (const url of streamPlayback.urls) {
     try {
       URL.revokeObjectURL(url);
@@ -58,6 +298,8 @@ function disposeStreamPlayback() {
 
 function resetAudio() {
   disposeStreamPlayback();
+  paused = false;
+  setHighlightRange(null);
   player.pause();
   player.removeAttribute("src");
   player.load();
@@ -132,6 +374,7 @@ function loadStreamChunk(playback, index, shouldPlay) {
   playback.current = index;
   playback.waitingForNext = false;
   playback.switchingUntil = Date.now() + 300;
+  if (paused) shouldPlay = false;
   const url = URL.createObjectURL(playback.chunks[index]);
   playback.urls.push(url);
   player.src = url;
@@ -141,6 +384,7 @@ function loadStreamChunk(playback, index, shouldPlay) {
     if (attempt && typeof attempt.catch === "function") {
       attempt.catch(() => {
         if (streamPlayback !== playback) return;
+        if (paused || playback.stopped) return;
         playback.wanting = false;
         setStatus("Đã có giọng đọc. Bấm ▶ trên trình phát để nghe.", "ok");
         updateButtons();
@@ -150,9 +394,10 @@ function loadStreamChunk(playback, index, shouldPlay) {
   updateButtons();
 }
 
-function pushStreamChunk(playback, bytes) {
+function pushStreamChunk(playback, bytes, text) {
   const index = playback.chunks.length;
   playback.chunks.push(new Blob([bytes], { type: "audio/mpeg" }));
+  playback.texts.push(text || "");
   playback.parts.push(bytes);
   if (index === 0 && playback.current === -1) {
     loadStreamChunk(playback, 0, playback.wanting);
@@ -176,6 +421,7 @@ async function handleImage(blob) {
   previewWrap.classList.remove("hidden");
 
   textEl.value = "";
+  renderTextMirror(null);
   updateButtons();
 
   const controller = new AbortController();
@@ -203,6 +449,8 @@ async function handleImage(blob) {
     }
 
     textEl.value = recognized;
+    setHighlightRange(null);
+    saveHistoryEntry(recognized);
     updateButtons();
 
     if (autoReadEl.checked) {
@@ -221,12 +469,16 @@ async function handleImage(blob) {
   }
 }
 
-async function speak() {
-  const text = textEl.value.trim();
+async function speak({ allowSelection = false } = {}) {
+  const fullText = textEl.value;
+  const sel = allowSelection ? getSelectedRange() : null;
+  const text = (sel ? sel.text : fullText).trim();
   if (!text) {
     toast("Chưa có chữ để đọc.");
     return;
   }
+
+  if (!sel) saveHistoryEntry(text);
 
   if (ttsController) ttsController.abort();
   const controller = new AbortController();
@@ -240,6 +492,7 @@ async function speak() {
 
   const playback = {
     chunks: [],
+    texts: [],
     urls: [],
     parts: [],
     current: -1,
@@ -249,6 +502,12 @@ async function speak() {
     waitingForNext: false,
     switchingUntil: 0,
     hadError: false,
+    stopped: false,
+    rawText: fullText,
+    baseOffset: sel ? sel.start : 0,
+    loc: makeLocator(sel ? sel.text : fullText),
+    ranges: {},
+    cursor: 0,
   };
   streamPlayback = playback;
 
@@ -283,11 +542,21 @@ async function speak() {
         playback.total = event.total ?? null;
         if (event.fallback) notifyFallback(event.voice || "");
       } else if (event.type === "chunk") {
-        pushStreamChunk(playback, base64ToBytes(event.audio));
+        pushStreamChunk(playback, base64ToBytes(event.audio), event.text);
       } else if (event.type === "done") {
         playback.done = true;
         if (playback.parts.length) {
           setDownload(new Blob(playback.parts, { type: "audio/mpeg" }));
+        }
+        if (playback.waitingForNext && playback.current >= playback.chunks.length - 1) {
+          playback.waitingForNext = false;
+          if (paused) {
+            setStatus("Đã tạm dừng.", "");
+          } else {
+            playback.wanting = false;
+            setHighlightRange(null);
+            setStatus("Đã đọc xong.", "ok");
+          }
         }
         updateButtons();
       } else if (event.type === "error") {
@@ -370,11 +639,14 @@ function stopAll() {
   const wasDoing =
     ocrController || ttsController || !player.paused || (streamPlayback && !player.ended);
   cancelPending();
+  paused = false;
+  setHighlightRange(null);
   const playback = streamPlayback;
   if (playback) {
     playback.wanting = false;
     playback.done = true;
     playback.waitingForNext = false;
+    playback.stopped = true;
     if (playback.chunks.length) {
       loadStreamChunk(playback, 0, false);
     } else {
@@ -386,6 +658,40 @@ function stopAll() {
     if (player.currentTime > 0) player.currentTime = 0;
   }
   if (wasDoing) setStatus("Đã dừng.", "");
+  updateButtons();
+}
+
+function togglePause() {
+  const playback = streamPlayback;
+  if (!playback || !playback.chunks.length || playback.stopped) return;
+  if (!paused) {
+    paused = true;
+    playback.wanting = false;
+    if (!player.paused) {
+      player.pause();
+    }
+    setStatus("Đã tạm dừng.", "");
+  } else {
+    paused = false;
+    playback.wanting = true;
+    if (!player.ended && player.src) {
+      const attempt = player.play();
+      if (attempt && typeof attempt.catch === "function") {
+        attempt.catch(() => {
+          paused = true;
+          playback.wanting = false;
+          setStatus("Đã tạm dừng. Bấm “Tiếp tục” hoặc ▶ trên trình phát để nghe.", "");
+          updateButtons();
+        });
+      }
+    } else if (playback.current + 1 < playback.chunks.length) {
+      loadStreamChunk(playback, playback.current + 1, true);
+    } else if (playback.waitingForNext) {
+      setStatus("Đang chuẩn bị đoạn tiếp theo…", "busy");
+    } else {
+      setStatus("Đã đọc xong.", "ok");
+    }
+  }
   updateButtons();
 }
 
@@ -463,27 +769,128 @@ window.addEventListener("drop", (e) => {
 
 /* ---------- Controls ---------- */
 
-readBtn.addEventListener("click", () => speak());
+async function copyText() {
+  const text = textEl.value;
+  if (!text.trim()) return;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      throw new Error("no clipboard api");
+    }
+    toast("Đã sao chép văn bản.");
+  } catch {
+    try {
+      const prevStart = textEl.selectionStart;
+      const prevEnd = textEl.selectionEnd;
+      textEl.select();
+      const ok = document.execCommand("copy");
+      textEl.setSelectionRange(prevStart, prevEnd);
+      toast(ok ? "Đã sao chép văn bản." : "Không sao chép được. Hãy nhấn Ctrl+C.");
+    } catch {
+      toast("Không sao chép được. Hãy nhấn Ctrl+C.");
+    }
+  }
+}
+
+copyBtn.addEventListener("click", copyText);
+readBtn.addEventListener("click", () => speak({ allowSelection: true }));
+pauseBtn.addEventListener("click", togglePause);
 stopBtn.addEventListener("click", stopAll);
 
-textEl.addEventListener("input", updateButtons);
+textEl.addEventListener("input", () => {
+  setHighlightRange(null);
+  if (streamPlayback) streamPlayback.rawText = textEl.value;
+  updateButtons();
+});
+textEl.addEventListener("select", updateButtons);
+textEl.addEventListener("keyup", updateButtons);
+textEl.addEventListener("mouseup", updateButtons);
+textEl.addEventListener("scroll", () => {
+  textMirror.scrollTop = textEl.scrollTop;
+});
 
 speedEl.addEventListener("input", () => {
-  const value = Number(speedEl.value);
-  speedVal.textContent = value.toFixed(2).replace(/0$/, "") + "x";
+  updateSpeedLabel();
+  savePrefs();
+});
+
+voiceEl.addEventListener("change", savePrefs);
+autoReadEl.addEventListener("change", savePrefs);
+
+historyBtn.addEventListener("click", openHistory);
+historyClose.addEventListener("click", closeHistory);
+historyClear.addEventListener("click", () => {
+  persistHistory([]);
+  renderHistoryModal();
+});
+historyOverlay.addEventListener("click", (e) => {
+  if (e.target === historyOverlay) closeHistory();
+});
+window.addEventListener("keydown", (e) => {
+  const modalOpen = !historyOverlay.classList.contains("hidden");
+  if (e.key === "Escape") {
+    if (modalOpen) {
+      closeHistory();
+    } else if (!stopBtn.disabled) {
+      stopAll();
+    }
+    return;
+  }
+  if (modalOpen) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    if (!readBtn.disabled) {
+      e.preventDefault();
+      speak({ allowSelection: true });
+    }
+    return;
+  }
+  if (e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const tag = e.target?.tagName;
+    if (
+      tag === "TEXTAREA" ||
+      tag === "INPUT" ||
+      tag === "SELECT" ||
+      tag === "BUTTON" ||
+      tag === "LABEL" ||
+      tag === "A" ||
+      tag === "AUDIO" ||
+      e.target?.isContentEditable
+    ) {
+      return;
+    }
+    if (!pauseBtn.disabled) {
+      e.preventDefault();
+      togglePause();
+    }
+  }
 });
 
 player.addEventListener("play", () => {
-  if (streamPlayback) streamPlayback.wanting = true;
-  setStatus("Đang phát…", "ok");
+  const playback = streamPlayback;
+  if (playback) {
+    playback.wanting = true;
+    if (!playback.stopped) {
+      paused = false;
+      highlightChunk(playback, playback.current);
+    }
+  }
+  setStatus(playStatusLabel(playback), "ok");
   updateButtons();
 });
 
 player.addEventListener("pause", () => {
   const playback = streamPlayback;
   if (playback && Date.now() < playback.switchingUntil) return;
-  if (playback && !player.ended) playback.wanting = false;
-  if (!player.ended && player.currentTime > 0) setStatus("Đã tạm dừng.", "");
+  if (!playback || playback.stopped) {
+    updateButtons();
+    return;
+  }
+  if (!player.ended) playback.wanting = false;
+  if (!player.ended && player.currentTime > 0) {
+    paused = true;
+    setStatus("Đã tạm dừng.", "");
+  }
   updateButtons();
 });
 
@@ -496,16 +903,21 @@ player.addEventListener("ended", () => {
     }
     if (!playback.done) {
       playback.waitingForNext = true;
-      playback.wanting = true;
-      setStatus("Đang chuẩn bị đoạn tiếp theo…", "busy");
+      if (!paused) {
+        playback.wanting = true;
+        setStatus("Đang chuẩn bị đoạn tiếp theo…", "busy");
+      }
       updateButtons();
       return;
     }
   }
   if (playback && playback.hadError) {
+    paused = false;
     updateButtons();
     return;
   }
+  paused = false;
+  setHighlightRange(null);
   setStatus("Đã đọc xong.", "ok");
   updateButtons();
 });
@@ -516,4 +928,6 @@ window.addEventListener("beforeunload", () => {
   disposeStreamPlayback();
 });
 
+loadPrefs();
+renderTextMirror(null);
 updateButtons();

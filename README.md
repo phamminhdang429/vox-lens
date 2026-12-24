@@ -5,7 +5,8 @@ Dán ảnh (Ctrl+V), kéo thả hoặc chọn file ảnh → app nhận dạng c
 - **OCR ít lỗi dấu nhất trong các phương án đã thử:** RapidOCR phát hiện dòng + **VietOCR vgg_transformer** nhận dạng chữ; Tesseract tiếng Việt làm đường dự phòng.
 - **Giọng mặc định chạy cục bộ trên máy** (VieNeu-TTS v3 Turbo, ONNX): Nữ Mai Anh (miền Bắc), Nữ Thùy Dung (miền Nam), Nam Hải Đăng (miền Bắc). Không phụ thuộc Microsoft/Google, không cần mạng.
 - Vẫn giữ 2 giọng Microsoft Edge (Hoài My, Nam Minh) làm lựa chọn thêm; nếu mạng chặn Edge thì app tự chuyển về giọng cục bộ, rồi cuối cùng mới đến giọng Google tiếng Việt.
-- **Nhanh mà vẫn giữ nguyên chất lượng:** model OCR và giọng cục bộ được nạp sẵn trong RAM (không nạp lại mỗi ảnh); giọng đọc được phát dần theo từng câu/đoạn nên nghe được câu đầu sau vài giây thay vì chờ đọc xong cả bài. Cùng model, cùng cách chia câu, cùng dấu câu và tốc độ như trước.
+- **Nhanh mà vẫn giữ nguyên chất lượng:** model OCR và giọng cục bộ được nạp sẵn trong RAM (không nạp lại mỗi ảnh); giọng đọc được phát dần theo từng câu/đoạn nên nghe được câu đầu sau vài giây thay vì chờ đọc xong cả bài.
+- **Tiện khi nghe dài:** **Tạm dừng / Tiếp tục**, **tô sáng câu đang đọc** ngay trong khung chữ, **Lịch sử đọc** (30 mục gần nhất, lưu trên máy) và tự lưu giọng/tốc độ/tùy chọn tự động đọc giữa các lần dùng.
 
 ## Yêu cầu hệ thống
 
@@ -71,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 1. Chụp màn hình hoặc copy ảnh, rồi nhấn **Ctrl + V** ngay trên trang web (hoặc kéo thả ảnh / bấm **Chọn ảnh**).
 2. App tự nhận dạng chữ. Ảnh càng nhiều chữ càng lâu (khoảng 10–30 giây cho một trang đề thi trên CPU); trong lúc chờ có thể bấm **Dừng** để hủy.
 3. Chữ hiện ở khung bên phải, sửa được nếu OCR sai.
-4. App tự tạo giọng đọc và phát luôn — âm thanh bắt đầu sau đoạn đầu tiên (thường vài giây), các đoạn sau được chuẩn bị tiếp trong lúc đang phát. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x, bấm **Đọc to** để đọc lại, **Dừng** để dừng, **Tải MP3** để lưu file (nút tải sẵn sàng khi toàn bộ đoạn đã được tạo xong).
+4. App tự tạo giọng đọc và phát luôn — âm thanh bắt đầu sau đoạn đầu tiên (thường vài giây), các đoạn sau được chuẩn bị tiếp trong lúc đang phát. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x (được nhớ cho lần sau), bật/tắt **Tự động đọc sau khi nhận ảnh**, bấm **Đọc to** để đọc lại, **Tạm dừng / Tiếp tục**, **Dừng**, hoặc **Tải MP3** để lưu file (nút tải sẵn sàng khi toàn bộ đoạn đã được tạo xong). Câu đang đọc được **tô sáng** trong khung chữ; nút **Lịch sử** mở lại các văn bản đã đọc gần đây (lưu trong trình duyệt, tối đa 30 mục).
 5. Trên Windows, dừng server nền: `Stop-Process -Id (Get-Content .\server.pid)` (PowerShell).
 
 ## Android (APK native, ngoại tuyến)
@@ -80,7 +81,9 @@ App Android native nằm trong thư mục [`android/`](android/) (Java, không W
 
 - **Android 8.0+ (API 26+)**. APK đã gồm sẵn model OCR **ML Kit Text Recognition v2 (Latin, bundled)** — nhận dạng tiếng Việt có dấu ngay trên máy, không gọi mạng, không cần Google Play Services. Ứng dụng **không xin quyền Internet**.
 - **Giọng đọc:** dùng **TextToSpeech tiếng Việt (`vi-VN`)** của hệ thống Android (Google Speech Services / giọng TTS đã cài trên máy). App tự kiểm tra; nếu máy chưa có giọng `vi-VN`, app hiện hướng dẫn vào **Cài đặt → Ngôn ngữ & đầu vào → Chuyển văn bản thành giọng nói** để tải giọng tiếng Việt (sau khi tải xong, đọc offline bình thường). Tốc độ đọc 0.5x–1.5x.
-- **Cách dùng:** bấm **Chọn ảnh** (hoặc **Dán ảnh** từ bộ nhớ tạm), hoặc chia sẻ/mở ảnh từ app khác (Gallery, Files, Zalo, Chrome…). App OCR ảnh, điền chữ vào khung (sửa được), rồi đọc to. Có **Sao chép**, **Đọc to**, **Dừng**, luôn lưu chữ khi xoay màn hình.
+- **Cách dùng:** bấm **Chọn ảnh**, **Chụp ảnh** (mở app máy ảnh rồi chụp) hoặc **Dán ảnh** từ bộ nhớ tạm, hoặc chia sẻ/mở ảnh từ app khác (Gallery, Files, Zalo, Chrome…). App OCR ảnh, điền chữ vào khung (sửa được), rồi tự đọc to (có thể tắt **Tự động đọc sau khi nhận ảnh**). Có **Đọc to**, **Tạm dừng / Tiếp tục**, **Dừng**, **Sao chép**, **Lịch sử** (lưu 30 văn bản gần nhất trên máy); tốc độ đọc và tùy chọn tự động đọc được nhớ giữa các lần mở app.
+- **Nghe nền + điều khiển:** khi bấm **Đọc to**, app chạy foreground service với thông báo điều khiển **(Câu trước, Tạm dừng/Tiếp tục, Câu sau, Dừng)** và MediaSession (tai nghe / màn hình khóa). Có thể thoát ra màn hình chính hoặc khóa máy mà giọng đọc vẫn tiếp tục; câu đang đọc được tô sáng trong khung văn bản. Android 13+ sẽ hỏi quyền **Thông báo** cho điều khiển này (từ chối vẫn đọc được).
+- **Quyền:** ngoài quyền thông báo và foreground service phát media, app không xin quyền mạng, danh bạ, vị trí hay bộ nhớ; ảnh chụp được ghi vào bộ nhớ cache riêng của app qua FileProvider.
 - **Chất lượng OCR:** ML Kit Latin đọc tốt chữ in tiếng Việt có dấu nhưng không chính xác bằng pipeline VietOCR trên PC; chữ mờ/nghiêng vẫn có thể sai — hãy sửa trực tiếp khung chữ trước khi nghe.
 - **Tải APK:** tải file trong [GitHub Releases](https://github.com/phamminhdang429/vox-lens/releases) (hoặc tự build bên dưới), rồi cài (bật “Cài đặt từ nguồn không xác định”). Khi build debug, APK ký bằng debug key nên cài trực tiếp được.
 - **Tự build:**
@@ -117,7 +120,7 @@ Thử nghiệm trên 6 ảnh tổng hợp (nền tối, ảnh nhỏ, ảnh chụ
 
 - `server.mjs`: Node.js HTTP server (không cần `npm install`), phục vụ giao diện trong `public/`.
   - `POST /api/ocr`: nhận ảnh → gửi worker OCR thường trú (tiền xử lý chạy luôn trong tiến trình OCR) → RapidOCR + VietOCR; nếu worker lỗi thì chạy một lần bằng CLI, nếu vẫn lỗi/không có chữ thì tự chuyển sang Tesseract (có tiền xử lý bằng `ocr_preprocess.py`). Trả `{ text, engine }`.
-  - `POST /api/tts/stream`: tạo giọng đọc và **phát dần** theo NDJSON (`meta`, `chunk`, `done`, `error`; mỗi `chunk` là một đoạn MP3 mã hoá base64). Với VieNeu, worker chia câu/đoạn theo ranh giới câu rồi đọc từng đoạn (tối đa ~120 ký tự/đoạn, đổi bằng `VIENEU_STREAM_MAX_CHARS`), nên đoạn đầu phát ngay khi đọc xong. Nếu yêu cầu bị hủy, server gửi tín hiệu để worker dừng sau đoạn đang đọc mà vẫn giữ model trong RAM. Thứ tự dự phòng giống `/api/tts`.
+  - `POST /api/tts/stream`: tạo giọng đọc và **phát dần** theo NDJSON (`meta`, `chunk`, `done`, `error`; mỗi `chunk` là một đoạn MP3 mã hoá base64 kèm `text` để giao diện tô sáng đúng câu đang phát). Với VieNeu, worker chia câu/đoạn theo ranh giới câu rồi đọc từng đoạn (tối đa ~120 ký tự/đoạn, đổi bằng `VIENEU_STREAM_MAX_CHARS`), nên đoạn đầu phát ngay khi đọc xong. Nếu yêu cầu bị hủy, server gửi tín hiệu để worker dừng sau đoạn đang đọc mà vẫn giữ model trong RAM. Thứ tự dự phòng giống `/api/tts`.
   - `POST /api/tts`: tạo toàn bộ MP3 một lần (giữ lại để tương thích; giao diện dùng `/api/tts/stream`). Thứ tự ưu tiên theo giọng chọn:
     - Chọn giọng cục bộ (`vieneu:...`): VieNeu-TTS → Edge cùng giới tính → Google TTS.
     - Chọn giọng Edge (`vi-VN-...`): Edge → VieNeu-TTS cùng giới tính → Google TTS.
@@ -129,10 +132,10 @@ Thử nghiệm trên 6 ảnh tổng hợp (nền tối, ảnh nhỏ, ảnh chụ
 - `tessdata/`: dữ liệu Tesseract (`vie.traineddata`, `eng.traineddata`; tải bằng script, **không lưu trong git**).
 - `vieneu_worker.py` + `.venv-vieneu/`: worker Python giữ model VieNeu-TTS trong RAM, giao tiếp với Node qua JSONL.
 - `edge_synth.py` + `.venv/`: helper gọi `edge-tts` (Python) với `max_retries=0` để lỗi trả về nhanh.
-- `public/`: giao diện web (HTML/CSS/JS thuần, tiếng Việt).
+- `public/`: giao diện web (HTML/CSS/JS thuần, tiếng Việt) — phát dần, tạm dừng/tiếp tục, tô sáng câu đang đọc, lịch sử đọc và lưu tùy chọn trong `localStorage`.
 - `scripts/install.sh`, `scripts/download_models.sh`, `scripts/create-desktop-shortcut.sh`: cài đặt, tải model, tạo lối tắt trên Linux/macOS.
 - `scripts/install.ps1`, `scripts/download_models.ps1`, `scripts/create-desktop-shortcut.ps1`, `start.ps1`, `install.bat`, `start.bat`: bản native cho Windows (PowerShell; tự cài Node.js/ffmpeg bằng `winget` nếu thiếu, dùng `.venv\Scripts\python.exe`).
-- `android/`: **app Android native** (Java, Gradle) — `MainActivity.java` (chọn/dán/chia sẻ ảnh, ML Kit OCR bundled, sửa chữ, TextToSpeech tiếng Việt, tốc độ đọc, sao chép/dừng), `res/` (giao diện, chuỗi tiếng Việt, icon), model OCR nằm sẵn trong thư viện `com.google.mlkit:text-recognition:16.0.1`.
+- `android/`: **app Android native** (Java, Gradle) — `MainActivity.java` (chọn/chụp/dán/chia sẻ ảnh, ML Kit OCR bundled, sửa chữ, tô sáng câu đang đọc, lịch sử đọc, lưu tùy chọn), `TtsService.java` (TextToSpeech tiếng Việt, foreground service + thông báo điều khiển + MediaSession, tạm dừng/tiếp tục, câu trước/sau, tốc độ đọc), `res/` (giao diện, chuỗi tiếng Việt, icon), model OCR nằm sẵn trong thư viện `com.google.mlkit:text-recognition:16.0.1`.
 - `requirements-*.txt`: phiên bản thư viện đã khóa để dễ tái lập.
 
 ## Cài đặt thủ công (nếu không dùng `install.sh`)
@@ -190,7 +193,7 @@ Biến môi trường tùy chọn:
 - Không chạy được `./start.sh`: kiểm tra quyền thực thi `chmod +x start.sh scripts/*.sh`.
 - **Bảo mật:** app không có đăng nhập và đọc file ảnh do người dùng gửi lên. Chỉ chạy trên `127.0.0.1`; đừng mở ra Internet công khai nếu chưa thêm xác thực/giới hạn.
 - **Windows:** nếu `install.ps1` báo thiếu `winget`, cài Node.js LTS (>= 18) và ffmpeg thủ công rồi chạy lại; nếu PowerShell chặn script, dùng đúng lệnh có `-ExecutionPolicy Bypass`. Xem lỗi server ở `server.log` / `server.err.log`. Nếu `server.log` báo lỗi đường dẫn Python, kiểm tra các thư mục `.venv\Scripts\python.exe`, `.venv-vieneu\Scripts\python.exe`, `.venv-vietocr\Scripts\python.exe` tồn tại (chạy lại `install.ps1`). Dừng server: `Stop-Process -Id (Get-Content .\server.pid)`.
-- **Android:** nếu bấm **Đọc to** mà báo chưa có giọng tiếng Việt ngoại tuyến, vào **Cài đặt → Ngôn ngữ & đầu vào → Chuyển văn bản thành giọng nói → Google Speech Services (hoặc engine TTS đang dùng) → Tải dữ liệu giọng nói → Tiếng Việt**, tải xong rồi mở lại app. Nếu OCR sai dấu, sửa trực tiếp trong khung chữ rồi bấm **Đọc to**; ảnh càng rõ và chữ càng to càng chính xác. App không cần mạng và không có quyền Internet.
+- **Android:** nếu bấm **Đọc to** mà báo chưa có giọng tiếng Việt ngoại tuyến, vào **Cài đặt → Ngôn ngữ & đầu vào → Chuyển văn bản thành giọng nói → Google Speech Services (hoặc engine TTS đang dùng) → Tải dữ liệu giọng nói → Tiếng Việt**, tải xong rồi mở lại app. Nếu OCR sai dấu, sửa trực tiếp trong khung chữ rồi bấm **Đọc to**; ảnh càng rõ và chữ càng to càng chính xác. Không thấy nút điều khiển khi nghe nền: kiểm tra đã cho phép **Thông báo** cho VoxLens (Cài đặt → Ứng dụng → VoxLens → Thông báo) và tắt tối ưu pin nếu hãng điện thoại tự dừng dịch vụ nền. App không cần mạng và không có quyền Internet.
 
 ## Giấy phép và ghi công
 

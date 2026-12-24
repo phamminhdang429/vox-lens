@@ -81,11 +81,31 @@
                     android:paddingBottom="14dp"
                     android:text="@string/btn_pick"
                     android:textColor="@color/on_accent"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <Space
-                    android:layout_width="10dp"
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+
+                <TextView
+                    android:id="@+id/btnCamera"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_button_secondary"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="14dp"
+                    android:text="@string/btn_camera"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Space
+                    android:layout_width="8dp"
                     android:layout_height="1dp" />
 
                 <TextView
@@ -101,7 +121,7 @@
                     android:paddingBottom="14dp"
                     android:text="@string/btn_paste"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
@@ -116,10 +136,21 @@
             android:textColor="@color/accent"
             android:textSize="13sp" />
 
+        <CheckBox
+            android:id="@+id/chkAutoRead"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:buttonTint="@color/accent"
+            android:checked="true"
+            android:text="@string/auto_read"
+            android:textColor="@color/text_muted"
+            android:textSize="13sp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -133,15 +164,35 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/btnHistory"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_button_secondary"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="8dp"
+                android:text="@string/btn_history"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <Space
+                android:layout_width="8dp"
+                android:layout_height="1dp" />
+
+            <TextView
                 android:id="@+id/btnCopy"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_button_secondary"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingStart="14dp"
+                android:paddingStart="12dp"
                 android:paddingTop="8dp"
-                android:paddingEnd="14dp"
+                android:paddingEnd="12dp"
                 android:paddingBottom="8dp"
                 android:text="@string/btn_copy"
                 android:textColor="@color/text_primary"
@@ -192,11 +243,33 @@
                     android:paddingBottom="14dp"
                     android:text="@string/btn_speak"
                     android:textColor="@color/on_accent"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <Space
-                    android:layout_width="10dp"
+                    android:layout_width="8dp"
+                    android:layout_height="1dp" />
+
+                <TextView
+                    android:id="@+id/btnPause"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:alpha="0.45"
+                    android:background="@drawable/bg_button_secondary"
+                    android:clickable="false"
+                    android:enabled="false"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="14dp"
+                    android:text="@string/btn_pause"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <Space
+                    android:layout_width="8dp"
                     android:layout_height="1dp" />
 
                 <TextView
@@ -212,7 +285,7 @@
                     android:paddingBottom="14dp"
                     android:text="@string/btn_stop"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
