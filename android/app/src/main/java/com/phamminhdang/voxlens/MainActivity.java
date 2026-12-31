@@ -152,6 +152,8 @@ public class MainActivity extends Activity implements TtsService.Listener {
         findViewById(R.id.btnSpeak).setOnClickListener(v -> speakCurrent());
         btnPause.setOnClickListener(v -> togglePause());
         findViewById(R.id.btnStop).setOnClickListener(v -> stopSpeaking());
+        findViewById(R.id.btnLibrary).setOnClickListener(v ->
+                startActivity(new Intent(MainActivity.this, LibraryActivity.class)));
         findViewById(R.id.btnServerMode).setOnClickListener(v -> {
             stopSpeaking();
             startActivity(new Intent(MainActivity.this, ServerActivity.class));

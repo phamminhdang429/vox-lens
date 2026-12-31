@@ -199,6 +199,14 @@
           </select>
         </label>
         <span id="settingsStatus" class="hint" role="status" aria-live="polite">Mặc định: v3 Nano</span>
+        <div class="sync-settings" aria-label="Đồng bộ">
+          <strong>Đồng bộ</strong>
+          <label for="syncToken">Mã đồng bộ (nếu có)
+            <input id="syncToken" type="password" autocomplete="off" placeholder="Không bắt buộc">
+          </label>
+          <button id="syncNow" type="button">Đồng bộ ngay</button>
+          <span id="syncStatus" class="hint" role="status" aria-live="polite"></span>
+        </div>
       </section>
 
       <nav class="tabs" role="tablist" aria-label="Chế độ sử dụng">

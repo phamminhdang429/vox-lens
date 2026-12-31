@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createLibrary } from "./lib/library.mjs";
+import { createSyncStore, isSyncTokenValid } from "./lib/sync.mjs";
 import { createAudioCache, DEFAULT_CACHE_MAX_BYTES } from "./lib/audio-cache.mjs";
 import {
   createTtsPolicy,
@@ -53,6 +54,7 @@ const GTTS_CLI =
 const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || "127.0.0.1";
 const library = createLibrary({ adapter: truyenfullAdapter });
+const syncStore = createSyncStore({ dataDir: library.dataDir });
 const SETTINGS_FILE = path.join(library.dataDir, "settings.json");
 const MUSIC_DIR = path.join(library.dataDir, "music");
 const SPOTIFY_CONFIG_FILE = path.join(library.dataDir, "spotify.json");
@@ -2569,6 +2571,30 @@ async function handleRequest(req, res) {
   const url = new URL(req.url, "http://127.0.0.1");
   const isSpicetifyBridge = url.pathname.startsWith("/api/music/spicetify/");
   guardLocalRequest(req, isSpicetifyBridge ? SPICETIFY_ORIGINS : []);
+  if (url.pathname === "/api/sync/snapshot") {
+    const requiredToken = process.env.VOXLENS_SYNC_TOKEN || "";
+    if (!isSyncTokenValid(requiredToken, req.headers["x-voxlens-sync-token"])) {
+      sendJson(res, 401, { error: "Mã đồng bộ không hợp lệ." });
+      return;
+    }
+    if (req.method === "GET") {
+      const { revision, updatedAt, data } = await syncStore.getSnapshot();
+      sendJson(res, 200, { revision, updatedAt, data });
+      return;
+    }
+    if (req.method === "POST") {
+      const body = await readJsonBody(req, 1024 * 1024);
+      if (!body.data || typeof body.data !== "object" || Array.isArray(body.data)) {
+        sendJson(res, 400, { error: "Dữ liệu đồng bộ không hợp lệ." });
+        return;
+      }
+      const { revision, updatedAt, data } = await syncStore.merge(body.data);
+      sendJson(res, 200, { revision, updatedAt, data });
+      return;
+    }
+    sendJson(res, 405, { error: "Phương thức không được hỗ trợ." });
+    return;
+  }
   if (await handleSettingsApi(req, res, url)) return;
   if (await handleSpotifyApi(req, res, url)) return;
   if (await handleMprisApi(req, res, url)) return;

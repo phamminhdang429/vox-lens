@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_mode_title">Thư viện truyện — đọc ngoại tuyến</string>
+    <string name="library_mode_hint">Thêm truyện từ truyenfull.live ngay trên điện thoại, đọc chương đã tải khi không có mạng, lưu tiến độ đọc.</string>
+    <string name="lib_title">Thư viện</string>
+    <string name="lib_back_desc">Quay lại</string>
+    <string name="lib_sync">Đồng bộ</string>
+    <string name="lib_add">+ Thêm</string>
+    <string name="lib_empty">Chưa có truyện nào.\nBấm “+ Thêm” và dán link truyện từ truyenfull.live.</string>
+    <string name="lib_add_title">Thêm truyện từ truyenfull.live</string>
+    <string name="lib_add_hint">Dán link trang truyện (ví dụ https://truyenfull.live/ten-truyen/). Cần mạng để tải danh sách chương; sau đó đọc và tải chương về máy.</string>
+    <string name="lib_download">Tải</string>
+    <string name="lib_cancel">Hủy</string>
+    <string name="lib_loading">Đang tải truyện…</string>
+    <string name="lib_loading_page">Đang tải danh sách chương (%1$d/%2$d)…</string>
+    <string name="lib_added">Đã thêm “%1$s” (%2$d chương).</string>
+    <string name="lib_load_error">Không thêm được truyện: %1$s</string>
+    <string name="lib_delete_title">Xóa truyện?</string>
+    <string name="lib_delete_message">Xóa “%1$s” và toàn bộ chương đã tải trên máy?</string>
+    <string name="lib_delete">Xóa</string>
+    <string name="lib_deleted">Đã xóa truyện.</string>
+    <string name="lib_download_title">Tải toàn bộ chương</string>
+    <string name="lib_download_message">Tải các chương chưa có về máy (còn %1$d chương). Có thể mất vài phút, nên dùng Wi-Fi.</string>
+    <string name="lib_download_start">Tải về máy</string>
+    <string name="lib_downloading_progress">Đang tải chương %1$d/%2$d…</string>
+    <string name="lib_download_done">Đã tải %1$d chương mới.</string>
+    <string name="lib_download_stopped">Đã dừng tải. Đã tải %1$d chương.</string>
+    <string name="lib_download_failed">Tải dở dang: %1$s (đã tải %2$d chương).</string>
+    <string name="lib_toc">Mục lục</string>
+    <string name="lib_toc_title">Mục lục (%1$d chương)</string>
+    <string name="lib_open">Đọc</string>
+    <string name="lib_sync_running">Đang đồng bộ…</string>
+    <string name="lib_sync_ok">Đã đồng bộ: %1$s</string>
+    <string name="lib_sync_error">Không đồng bộ được: %1$s</string>
+    <string name="lib_row_meta">%1$s • %2$d chương • đã tải %3$d</string>
+    <string name="lib_row_progress">Đang đọc: %1$s</string>
+    <string name="lib_row_no_progress">Chưa đọc</string>
+
+    <string name="reader_title">Đọc truyện</string>
+    <string name="reader_prev">‹ Trước</string>
+    <string name="reader_next">Sau ›</string>
+    <string name="reader_speak">Đọc to</string>
+    <string name="reader_stop">Dừng đọc</string>
+    <string name="reader_toc">Mục lục</string>
+    <string name="reader_loading">Đang tải chương…</string>
+    <string name="reader_need_network">Chương này chưa có trên máy. Cần mạng lần đầu để tải về; sau đó đọc được ngoại tuyến.</string>
+    <string name="reader_error">Không tải được chương: %1$s</string>
+    <string name="reader_tts_not_ready">Giọng đọc chưa sẵn sàng, thử lại sau ít giây.</string>
+    <string name="reader_chapter_label">Chương %1$d/%2$d</string>
+</resources>

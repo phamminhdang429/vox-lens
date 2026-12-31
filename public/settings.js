@@ -89,4 +89,64 @@
         status.textContent = "Đang dùng mặc định: v3 Nano";
       });
   }
+
+  const syncTokenInput = document.getElementById("syncToken");
+  const syncButton = document.getElementById("syncNow");
+  const syncStatus = document.getElementById("syncStatus");
+  const syncKey = "voxlens.sync.v1";
+  const readLocal = (key, fallback) => {
+    try { return JSON.parse(localStorage.getItem(key) || "null") ?? fallback; } catch { return fallback; }
+  };
+  if (syncTokenInput && syncButton && syncStatus) {
+    syncTokenInput.value = readLocal(syncKey, {}).token || "";
+    syncButton.addEventListener("click", async () => {
+      const token = syncTokenInput.value.trim();
+      localStorage.setItem(syncKey, JSON.stringify({ token }));
+      syncButton.disabled = true;
+      syncStatus.textContent = "Đang đồng bộ…";
+      try {
+        const now = Date.now();
+        const history = readLocal("voxlens.history.v1", []);
+        const readerPrefs = readLocal("voxlens.reader.prefs.v1", {});
+        const appPrefs = readLocal("voxlens.prefs.v1", {});
+        const headers = { "Content-Type": "application/json" };
+        if (token) headers["X-VoxLens-Sync-Token"] = token;
+        const response = await fetch("/api/sync/snapshot", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ data: {
+            progress: {},
+            history: Array.isArray(history) ? history : [],
+            prefs: [
+              { key: "readerPrefs", value: readerPrefs && typeof readerPrefs === "object" && !Array.isArray(readerPrefs) ? readerPrefs : {}, updatedAt: now },
+              { key: "appPrefs", value: appPrefs && typeof appPrefs === "object" && !Array.isArray(appPrefs) ? appPrefs : {}, updatedAt: now },
+            ],
+          } }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || `Đồng bộ thất bại (${response.status}).`);
+        const mergedHistory = new Map();
+        for (const item of [...(Array.isArray(history) ? history : []), ...(Array.isArray(result.data?.history) ? result.data.history : [])]) {
+          if (!item || typeof item.text !== "string" || !item.text.trim()) continue;
+          const text = item.text.trim();
+          const old = mergedHistory.get(text);
+          if (!old || Number(item.ts) > Number(old.ts)) mergedHistory.set(text, { text, ts: item.ts });
+        }
+        localStorage.setItem("voxlens.history.v1", JSON.stringify([...mergedHistory.values()].sort((a, b) => Number(b.ts) - Number(a.ts)).slice(0, 100)));
+        const returnedPrefs = new Map((Array.isArray(result.data?.prefs) ? result.data.prefs : []).filter((item) => item && typeof item.key === "string").map((item) => [item.key, item.value]));
+        for (const [key, localKey] of [["readerPrefs", "voxlens.reader.prefs.v1"], ["appPrefs", "voxlens.prefs.v1"]]) {
+          const value = returnedPrefs.get(key);
+          if (value && typeof value === "object" && !Array.isArray(value)) {
+            const current = readLocal(localKey, {});
+            localStorage.setItem(localKey, JSON.stringify({ ...(current && typeof current === "object" && !Array.isArray(current) ? current : {}), ...value }));
+          }
+        }
+        syncStatus.textContent = "Đã đồng bộ";
+      } catch (err) {
+        syncStatus.textContent = err.message || "Không thể đồng bộ.";
+      } finally {
+        syncButton.disabled = false;
+      }
+    });
+  }
 })();
