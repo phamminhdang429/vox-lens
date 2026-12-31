@@ -525,6 +525,7 @@ async function speak({ allowSelection = false } = {}) {
       body: JSON.stringify({
         text,
         voice: voiceEl.value,
+        vieneuConfig: window.VoxLensSettings?.getVieneuConfig?.() || "nano",
         rate,
       }),
       signal: controller.signal,
@@ -704,6 +705,7 @@ window.addEventListener("paste", (e) => {
   const file = imageItem.getAsFile();
   if (!file) return;
   e.preventDefault();
+  window.switchView?.("paste");
   handleImage(file);
 });
 
@@ -817,6 +819,14 @@ speedEl.addEventListener("input", () => {
 
 voiceEl.addEventListener("change", savePrefs);
 autoReadEl.addEventListener("change", savePrefs);
+window.addEventListener("voxlens:vieneu-config", () => {
+  const changed = window.VoxLensSettings?.applyVoiceOptions?.(voiceEl);
+  if (!changed?.changed) return;
+  savePrefs();
+  const oldName = changed.previous?.slice(7) || "giọng đã chọn";
+  const newName = changed.value.slice(7);
+  toast(`Nano không có ${oldName}; đã chọn ${newName}. Muốn dùng đúng giọng cũ, chọn Turbo fp32 trong Cài đặt.`);
+});
 
 historyBtn.addEventListener("click", openHistory);
 historyClose.addEventListener("click", closeHistory);
@@ -847,12 +857,11 @@ window.addEventListener("keydown", (e) => {
   }
   if (e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const tag = e.target?.tagName;
+    const inMusicPanel = Boolean(e.target?.closest?.(".music-panel"));
     if (
       tag === "TEXTAREA" ||
-      tag === "INPUT" ||
       tag === "SELECT" ||
-      tag === "BUTTON" ||
-      tag === "LABEL" ||
+      (!inMusicPanel && (tag === "INPUT" || tag === "BUTTON" || tag === "LABEL")) ||
       tag === "A" ||
       tag === "AUDIO" ||
       e.target?.isContentEditable

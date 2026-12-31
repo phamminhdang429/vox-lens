@@ -111,8 +111,16 @@ def main() -> int:
     with contextlib.redirect_stdout(sys.stderr):
         from vieneu import Vieneu
 
+        def load_engine(config):
+            if config == "nano":
+                return Vieneu(mode="v3nano")
+            return Vieneu(mode="v3turbo", backend="onnx", precision=config)
+
         try:
-            engine = Vieneu()
+            current_config = os.environ.get("VOXLENS_VIENEU_CONFIG", "nano")
+            if current_config not in {"fp32", "int8", "nano"}:
+                current_config = "nano"
+            engine = load_engine(current_config)
         except Exception as exc:  # noqa: BLE001
             write_protocol(protocol, {"fatal": f"{type(exc).__name__}: {exc}"})
             return 1
@@ -131,6 +139,14 @@ def main() -> int:
             voice = req.get("voice")
             if not text:
                 raise ValueError("thiếu text")
+
+            requested_config = req.get("config", current_config)
+            if requested_config not in {"fp32", "int8", "nano"}:
+                requested_config = current_config
+            if requested_config != current_config:
+                with contextlib.redirect_stdout(sys.stderr):
+                    engine = load_engine(requested_config)
+                current_config = requested_config
 
             if req.get("mode") == "stream":
                 out_dir = req.get("outDir")

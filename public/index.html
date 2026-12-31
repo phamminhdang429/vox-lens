@@ -2,103 +2,552 @@
 <html lang="vi">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Đọc ảnh thành tiếng</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" id="themeColorMeta" content="#0f1117" />
+    <title>VoxLens — Thư viện truyện & đọc ảnh thành tiếng</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="/style.css" />
+    <script>try{var t=localStorage.getItem("voxlens.theme.v1");if(t==="muc"||t==="nga"||t==="ngoc"||t==="noel")document.documentElement.dataset.t=t;}catch(e){}</script>
+    <link rel="stylesheet" href="/style.css?v=20261231-mobile" />
   </head>
   <body>
+    <div id="appSnow" class="app-snow" aria-hidden="true" hidden></div>
     <main class="app">
       <header class="header">
-        <div class="logo">📖</div>
-        <div>
-          <h1>Đọc ảnh thành tiếng</h1>
-          <p class="sub">
-            Dán ảnh (Ctrl+V) hoặc kéo thả ảnh vào đây — AI đọc chữ trong ảnh thành giọng nói tiếng Việt.
-          </p>
+        <div class="header-main">
+          <div class="logo">📖</div>
+          <div>
+            <h1>VoxLens</h1>
+            <p class="sub">
+              Thư viện truyện đọc bằng giọng AI, cùng công cụ dán ảnh hoặc chữ để đọc thành tiếng.
+            </p>
+          </div>
+        </div>
+        <div class="theme-controls">
+          <button id="snowQuickBtn" class="theme-pill" type="button" aria-pressed="true" hidden>❄ Tuyết: Bật</button>
+          <div class="theme-picker">
+            <button id="themeToggleBtn" class="theme-pill theme-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu">
+              <span id="themeToggleDot" class="theme-dot" aria-hidden="true"></span>
+              <span>Theme: <strong id="themeToggleLabel">Mực đêm</strong></span>
+            </button>
+            <div id="themeMenu" class="theme-menu" role="menu" aria-label="Chọn giao diện" hidden>
+              <button type="button" class="theme-option" role="menuitemradio" aria-checked="false" data-app-theme="muc">
+                <span class="theme-swatches" aria-hidden="true">
+                  <i style="background:#0f1117"></i><i style="background:#191c26"></i><i style="background:#c9a86a"></i><i style="background:#6f9c8c"></i>
+                </span>
+                <span>Mực đêm</span>
+              </button>
+              <button type="button" class="theme-option" role="menuitemradio" aria-checked="false" data-app-theme="nga">
+                <span class="theme-swatches" aria-hidden="true">
+                  <i style="background:#f3ecdc"></i><i style="background:#fbf6ea"></i><i style="background:#a2452f"></i><i style="background:#5f7a5a"></i>
+                </span>
+                <span>Giấy ngà</span>
+              </button>
+              <button type="button" class="theme-option" role="menuitemradio" aria-checked="false" data-app-theme="ngoc">
+                <span class="theme-swatches" aria-hidden="true">
+                  <i style="background:#0c1f1d"></i><i style="background:#12302c"></i><i style="background:#6fd1ae"></i><i style="background:#d8c58a"></i>
+                </span>
+                <span>Ngọc bích</span>
+              </button>
+              <button type="button" class="theme-option" role="menuitemradio" aria-checked="false" data-app-theme="noel">
+                <span class="theme-swatches" aria-hidden="true">
+                  <i style="background:#14070b"></i><i style="background:#241016"></i><i style="background:#e0474c"></i><i style="background:#3f9d6b"></i>
+                </span>
+                <span>Noel</span>
+              </button>
+              <button id="snowToggleBtn" type="button" class="theme-snow-btn" aria-pressed="true" hidden>❄ Tuyết rơi: Bật</button>
+            </div>
+          </div>
         </div>
       </header>
 
-      <section class="layout">
-        <div class="panel">
-          <div id="dropzone" class="dropzone" tabindex="0" aria-label="Khu vực dán ảnh">
-            <div class="drop-icon" aria-hidden="true">
-              <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="3" />
-                <circle cx="8.5" cy="8.5" r="1.5" />
-                <path d="M21 15l-4.5-4.5L7 20" />
-              </svg>
+      <section id="musicPanel" class="music-panel" aria-label="Trình phát nhạc nền">
+        <button id="musicLauncher" class="music-launcher" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="musicDialog">
+          <span class="music-launcher-disc" aria-hidden="true">♫</span>
+          <span id="musicLauncherText">Nhạc nền</span>
+        </button>
+
+                <dialog id="musicDialog" class="music-dialog" aria-label="Trình phát nhạc nền">
+          <header class="music-top">
+            <div class="music-top-title">
+              <span class="music-kicker">VoxLens</span>
+              <h2>Nhạc nền</h2>
             </div>
-            <p class="drop-title">Dán ảnh vào đây</p>
-            <p class="drop-hint">
-              Nhấn <kbd>Ctrl</kbd> + <kbd>V</kbd> để dán ảnh chụp màn hình / clipboard, hoặc kéo thả file ảnh vào
-            </p>
-            <div class="drop-actions">
-              <button id="pasteBtn" type="button" class="btn secondary">📋 Dán từ clipboard</button>
-              <label class="btn secondary">
-                📁 Chọn ảnh
-                <input id="fileInput" type="file" accept="image/*" hidden />
-              </label>
+            <div class="music-scene-actions">
+              <button id="musicRefresh" class="music-scene-btn" type="button" aria-label="Làm mới danh sách nhạc" title="Làm mới danh sách nhạc">↻</button>
+              <button id="musicClose" class="music-scene-btn" type="button" aria-label="Đóng" title="Đóng">✕</button>
             </div>
+          </header>
+
+          <div class="music-layout">
+            <section class="music-now" aria-label="Đang phát">
+              <div id="musicCover" class="music-cover">
+                <img id="musicCoverArt" class="music-cover-art" alt="" hidden />
+                <span class="music-cover-glyph" aria-hidden="true">♪</span>
+                <div id="musicEq" class="music-eq" aria-hidden="true"></div>
+              </div>
+
+              <div class="music-meta">
+                <div id="musicTrackName" class="music-name">Chưa chọn bài nhạc</div>
+                <div id="musicTrackSub" class="music-track-sub" hidden></div>
+              </div>
+
+              <div class="music-seek-wrap">
+                <input id="musicSeek" class="music-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Tua nhạc" disabled />
+                <div class="music-time">
+                  <span id="musicCurrentTime">0:00</span>
+                  <span id="musicDuration">--:--</span>
+                </div>
+              </div>
+
+              <div class="music-ctl">
+                <button id="musicPrev" type="button" class="music-ctl-btn" aria-label="Bài trước" title="Bài trước">⏮</button>
+                <button id="musicPlayPause" type="button" class="music-ctl-btn music-play-btn" aria-label="Phát nhạc" title="Phát nhạc">▶</button>
+                <button id="musicNext" type="button" class="music-ctl-btn" aria-label="Bài sau" title="Bài sau">⏭</button>
+              </div>
+
+              <div class="music-extra">
+                <button id="musicRepeat" type="button" class="music-repeat-btn" aria-pressed="false" title="Chế độ lặp">🔁 Lặp: Tắt</button>
+                <label class="music-volume" for="musicVolume">
+                  <span aria-hidden="true">🔊</span>
+                  <input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.18" aria-label="Âm lượng nhạc nền" />
+                  <span id="musicVolumeVal" class="music-volume-val">18%</span>
+                </label>
+              </div>
+
+              <p id="musicStatus" class="music-status" role="status" aria-live="polite" hidden></p>
+            </section>
+
+            <section class="music-picker" aria-label="Chọn nhạc">
+              <div class="music-source-tabs" role="tablist" aria-label="Nguồn nhạc nền">
+                <button type="button" id="musicSourceLocal" class="music-source-tab is-active" role="tab" aria-selected="true" aria-controls="musicLocalSection" data-music-source="local">Nhạc máy</button>
+                <button type="button" id="musicSourceYoutube" class="music-source-tab" role="tab" aria-selected="false" aria-controls="musicYoutubeSection" data-music-source="youtube">YouTube</button>
+                <button type="button" id="musicSourceMpris" class="music-source-tab" role="tab" aria-selected="false" aria-controls="musicMprisSection" data-music-source="mpris">App nhạc</button>
+              </div>
+
+              <div id="musicLocalSection" class="music-pane" role="tabpanel" aria-labelledby="musicSourceLocal">
+                <div class="music-playlist-head">
+                  <div class="music-playlist-label">
+                    <span id="musicPlaylistTitle">Thư viện</span>
+                    <span id="musicTrackCount" class="music-track-count">0 bài</span>
+                  </div>
+                  <button id="musicListRefresh" type="button" class="music-refresh-inline" title="Quét lại thư mục ~/.voxlens/music/">↻ Làm mới</button>
+                </div>
+                <ul id="musicTrackList" class="music-track-list" aria-label="Chọn bài hát"></ul>
+                <p class="music-playlist-hint">Thả tệp .mp3, .m4a, .wav, .ogg, .flac… vào <code>~/.voxlens/music/</code> hoặc tải từ tab YouTube.</p>
+              </div>
+
+              <div id="musicYoutubeSection" class="music-pane" role="tabpanel" aria-labelledby="musicSourceYoutube" hidden>
+                <form id="musicYoutubeForm" class="music-search-form" role="search">
+                  <input id="musicYoutubeQuery" type="search" autocomplete="off" spellcheck="false" placeholder="Tên bài hát, ca sĩ…" aria-label="Tìm nhạc trên YouTube" />
+                  <button id="musicYoutubeSearchBtn" type="submit" class="music-search-btn">Tìm</button>
+                </form>
+                <div id="musicYoutubeWrap" class="music-suggestions-wrap" hidden>
+                  <ul id="musicYoutubeResults" class="music-track-list music-search-results" aria-label="Kết quả YouTube" hidden></ul>
+                </div>
+                <p class="music-playlist-hint">Gõ tên bài để tìm trên YouTube. Bài bạn chọn sẽ được tải vào thư viện nhạc máy rồi phát.</p>
+              </div>
+
+              <div id="musicMprisSection" class="music-pane" role="tabpanel" aria-labelledby="musicSourceMpris" hidden>
+                <div class="music-playlist-head">
+                  <div class="music-playlist-label">
+                    <span id="musicMprisTitle">Spotify &amp; app nhạc</span>
+                    <span id="musicMprisCount" class="music-track-count">0 app</span>
+                  </div>
+                  <div class="music-head-actions">
+                    <button id="musicMprisRefresh" type="button" class="music-refresh-inline" title="Dò lại ứng dụng nhạc đang mở">↻ Dò lại</button>
+                  </div>
+                </div>
+
+                <form id="musicSpotifyForm" class="music-search-form" role="search">
+                  <input id="musicSpotifyQuery" type="search" autocomplete="off" spellcheck="false" placeholder="Gõ tên bài hát hoặc ca sĩ…" aria-label="Tìm bài hát hoặc ca sĩ trên Spotify" />
+                  <button id="musicSpotifySearchBtn" type="submit" class="music-search-btn">Tìm</button>
+                </form>
+
+                <p id="musicSpotifyCfgState" class="music-cfg-hint">Đang kiểm tra kết nối Spotify…</p>
+
+                <div id="musicSuggestionsWrap" class="music-suggestions-wrap" hidden>
+                  <ul id="musicSpotifyResults" class="music-track-list music-search-results" aria-label="Gợi ý bài hát Spotify" hidden></ul>
+                </div>
+
+                <div id="musicMprisNow" class="music-mpris-now" hidden>
+                  <img id="musicMprisArt" class="music-mpris-art" alt="" hidden />
+                  <div class="music-mpris-meta">
+                    <strong id="musicMprisTitleText"></strong>
+                    <span id="musicMprisArtistText"></span>
+                  </div>
+                </div>
+                <details class="music-apps-details">
+                  <summary>Ứng dụng nhạc đang mở</summary>
+                  <ul id="musicMprisList" class="music-track-list" aria-label="Danh sách app nhạc"></ul>
+                </details>
+                <p class="music-playlist-hint">Kết quả hiện khi bạn nhập tên bài hát hoặc ca sĩ.</p>
+              </div>
+            </section>
           </div>
+          <select id="musicTrack" class="music-track-state" aria-hidden="true" tabindex="-1"></select>
+        </dialog>
 
-          <div id="previewWrap" class="preview hidden">
-            <img id="preview" alt="Ảnh đã chọn" />
-          </div>
+        <audio id="musicAudio" preload="metadata"></audio>
+      </section>
 
-          <div id="status" class="status" role="status" aria-live="polite">Sẵn sàng — dán ảnh để bắt đầu.</div>
-        </div>
+      <section class="panel settings-panel" aria-label="Cài đặt giọng VieNeu">
+        <label for="vieneuConfig">Cấu hình VieNeu mặc định
+          <select id="vieneuConfig">
+            <option value="nano">v3 Nano — nhanh</option>
+            <option value="fp32">v3 Turbo — fp32</option>
+            <option value="int8">v3 Turbo — int8</option>
+          </select>
+        </label>
+        <span id="settingsStatus" class="hint" role="status" aria-live="polite">Mặc định: v3 Nano</span>
+      </section>
 
-        <div class="panel result-panel">
-          <div class="field">
-            <label for="voice">Giọng đọc</label>
-            <select id="voice">
-              <option value="vieneu:Mai Anh" selected>Nữ — Mai Anh (cục bộ, miền Bắc)</option>
-              <option value="vieneu:Thùy Dung">Nữ — Thùy Dung (cục bộ, miền Nam)</option>
-              <option value="vieneu:Hải Đăng">Nam — Hải Đăng (cục bộ, miền Bắc)</option>
-              <option value="vi-VN-HoaiMyNeural">Nữ — Hoài My (Microsoft Edge, online)</option>
-              <option value="vi-VN-NamMinhNeural">Nam — Nam Minh (Microsoft Edge, online)</option>
-            </select>
-            <p class="hint">Giọng cục bộ chạy ngay trên máy, không phụ thuộc mạng. Giọng Edge là dịch vụ online của Microsoft, có thể lỗi từ một số mạng.</p>
-          </div>
+      <nav class="tabs" role="tablist" aria-label="Chế độ sử dụng">
+        <button
+          type="button"
+          class="tab active"
+          id="tabLibrary"
+          data-view="library"
+          role="tab"
+          aria-selected="true"
+          aria-controls="libraryView"
+        >
+          🎧 Nghe AI
+        </button>
+        <button
+          type="button"
+          class="tab"
+          id="tabReader"
+          data-view="reader"
+          role="tab"
+          aria-selected="false"
+          aria-controls="readerView"
+        >
+          📖 Đọc sách
+        </button>
+        <button
+          type="button"
+          class="tab"
+          id="tabPaste"
+          data-view="paste"
+          role="tab"
+          aria-selected="false"
+          aria-controls="pasteView"
+        >
+          🖼 Ảnh &amp; văn bản
+        </button>
+      </nav>
 
-          <div class="field">
-            <label for="speed">Tốc độ: <span id="speedVal">1.0x</span></label>
-            <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1" />
-          </div>
-
-          <div class="options-row">
-            <label class="check">
-              <input id="autoRead" type="checkbox" checked />
-              Tự động đọc sau khi nhận ảnh
-            </label>
-            <button id="historyBtn" type="button" class="btn secondary small">🕘 Lịch sử</button>
-          </div>
-
-          <div class="field grow">
-            <div class="field-head">
-              <label for="text">Chữ nhận dạng được (sửa được nếu cần)</label>
-              <button id="copyBtn" type="button" class="btn secondary small" disabled>📋 Sao chép</button>
-            </div>
-            <div id="textWrap" class="text-wrap">
-              <div id="textMirror" class="text-mirror" aria-hidden="true"></div>
-              <textarea
-                id="text"
-                placeholder="Chữ trong ảnh sẽ hiện ở đây…"
+      <section id="libraryView" class="view" role="tabpanel" aria-labelledby="tabLibrary">
+        <div class="panel library-add">
+          <form id="addStoryForm" class="url-form">
+            <label for="storyUrl">Thêm truyện từ truyenfull.live</label>
+            <div class="url-row">
+              <input
+                id="storyUrl"
+                name="url"
+                type="url"
+                inputmode="url"
+                autocomplete="off"
                 spellcheck="false"
-              ></textarea>
+                placeholder="Dán link trang giới thiệu truyện, VD: https://truyenfull.live/ten-truyen/"
+              />
+              <button id="addStoryBtn" type="submit" class="btn primary">Thêm truyện</button>
+            </div>
+          </form>
+          <p id="libraryStatus" class="status" role="status" aria-live="polite">Đang tải thư viện…</p>
+        </div>
+
+        <div id="libraryListView">
+          <div id="libraryList" class="story-grid"></div>
+        </div>
+
+        <section id="storyDetail" class="panel story-detail hidden" aria-live="polite">
+          <div class="detail-top">
+            <button id="storyBack" type="button" class="btn secondary small">← Thư viện</button>
+            <button id="refreshStoryBtn" type="button" class="btn secondary small">↻ Cập nhật chương mới</button>
+          </div>
+          <div class="story-head">
+            <div class="detail-cover-wrap">
+              <span class="cover-fallback" aria-hidden="true">📖</span>
+              <img id="detailCover" class="detail-cover" alt="" hidden />
+            </div>
+            <div class="story-head-text">
+              <h2 id="detailTitle"></h2>
+              <p id="detailMeta" class="hint"></p>
+              <p id="detailStatus" class="status" role="status" aria-live="polite"></p>
+              <p id="detailDesc" class="detail-desc"></p>
             </div>
           </div>
 
-          <div class="actions">
-            <button id="readBtn" type="button" class="btn primary" disabled>▶ Đọc to</button>
-            <button id="pauseBtn" type="button" class="btn secondary" disabled>⏸ Tạm dừng</button>
-            <button id="stopBtn" type="button" class="btn danger" disabled>■ Dừng</button>
-            <a id="downloadLink" class="btn secondary disabled" download="doc-voice.mp3" aria-disabled="true">⬇ Tải MP3</a>
+          <div class="player-start-row">
+            <button id="resumeStoryBtn" type="button" class="btn primary">▶ Đọc tiếp</button>
+            <span id="resumeStoryHint" class="hint"></span>
+          </div>
+          <div class="chapter-tools prepare-tools">
+            <label for="prepareChaptersCount">Chuẩn bị trước</label>
+            <input
+              id="prepareChaptersCount"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="20"
+              step="1"
+              value="3"
+            />
+            <button id="prepareChaptersBtn" type="button" class="btn secondary">Chuẩn bị trước 3 chương</button>
+            <span id="prepareChaptersStatus" class="hint" role="status" aria-live="polite"></span>
+          </div>
+          <div class="chapter-tools">
+            <label for="startChapterNumber">Bắt đầu từ chương</label>
+            <input
+              id="startChapterNumber"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              step="1"
+              placeholder="Số chương"
+            />
+            <button id="startChapterBtn" type="button" class="btn secondary">Đọc từ chương này</button>
+            <span id="startChapterStatus" class="hint" role="status" aria-live="polite"></span>
+          </div>
+          <div class="chapter-tools">
+            <label for="chapterSearch">Tìm theo số chương</label>
+            <input
+              id="chapterSearch"
+              type="search"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="VD: 1000"
+            />
+            <span id="chapterResultCount" class="hint"></span>
+          </div>
+          <p id="chapterNote" class="hint">Thứ tự chương theo đúng danh sách của trang nguồn. Bấm “Đọc từ đây” để bắt đầu ở bất kỳ chương nào; các chương trước đó được đánh dấu đã đọc.</p>
+          <div id="chapterListWrap" class="chapter-list-wrap">
+            <ol id="chapterList" class="chapter-list"></ol>
+          </div>
+        </section>
+
+                <section id="playerView" class="panel player-panel hidden" aria-label="Trình nghe">
+          <header class="player-head">
+            <div class="player-top">
+              <button id="playerBack" type="button" class="btn secondary small" title="Quay lại chi tiết truyện">← Chi tiết truyện</button>
+              <span id="playerStoryTitle" class="hint player-story-title"></span>
+            </div>
+            <h2 id="playerChapterTitle">Đang mở trình nghe…</h2>
+            <p id="playerChapterMeta" class="hint player-chapter-meta"></p>
+          </header>
+
+          <div class="player-console">
+            <div class="player-controls">
+              <button id="chapterPrev" type="button" class="btn secondary" title="Chương trước (Shift + ←)">⏮ Chương trước</button>
+              <button id="playerPlayPause" type="button" class="btn primary" title="Phát hoặc tạm dừng (Space)">▶ Phát</button>
+              <button id="chapterNext" type="button" class="btn secondary" title="Chương sau (Shift + →)">Chương sau ⏭</button>
+            </div>
+            <div class="player-seek-row">
+              <input id="playerSeek" type="range" min="0" max="1000" step="1" value="0" aria-label="Vị trí trong chương" />
+              <span id="playerTimeLabel" class="hint player-time"></span>
+            </div>
           </div>
 
-          <audio id="player" class="player" controls preload="metadata"></audio>
-        </div>
+          <div class="player-options">
+            <label for="playerVoice">Giọng đọc
+              <select id="playerVoice" title="Chọn giọng đọc">
+                <option value="vieneu:Mai Anh">VieNeu — Mai Anh (cục bộ, miền Bắc)</option>
+                <option value="vieneu:Thùy Dung">VieNeu — Thùy Dung (cục bộ, miền Nam)</option>
+                <option value="vieneu:Hải Đăng">VieNeu — Hải Đăng (cục bộ, miền Bắc)</option>
+                <option value="vi-VN-HoaiMyNeural">Edge — Hoài My (online)</option>
+                <option value="vi-VN-NamMinhNeural">Edge — Nam Minh (online)</option>
+                <option value="gtts">gTTS — Google tiếng Việt (nhanh, dự phòng)</option>
+              </select>
+            </label>
+            <label for="playerSpeed">Tốc độ
+              <select id="playerSpeed" title="Tốc độ đọc (Shift + &gt; hoặc &lt;)">
+                <option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+                <option value="2">2×</option>
+              </select>
+            </label>
+            <label for="playerSleepTimer">Hẹn giờ tắt
+              <select id="playerSleepTimer" title="Tự tạm dừng sau một khoảng thời gian">
+                <option value="off" selected>Tắt</option>
+                <option value="15">15 phút</option>
+                <option value="30">30 phút</option>
+                <option value="60">60 phút</option>
+                <option value="chapter">Hết chương</option>
+              </select>
+            </label>
+          </div>
+          <p id="playerSleepStatus" class="hint player-sleep-status hidden" role="status" aria-live="polite"></p>
+          <p id="playerStatus" class="status" role="status" aria-live="polite"></p>
+          <div id="playerSlowNotice" class="player-notice warn hidden" role="alert">
+            <span id="playerSlowText"></span>
+            <button id="playerSwitchGtts" type="button" class="btn primary small">Đổi sang gTTS</button>
+          </div>
+          <div id="playerFallbackNotice" class="player-notice hidden" role="alert">
+            <span id="playerFallbackText"></span>
+          </div>
+          <div id="playerError" class="player-notice error hidden" role="alert">
+            <span id="playerErrorText"></span>
+            <button id="playerRetryBtn" type="button" class="btn primary small">Thử lại đoạn này</button>
+          </div>
+          <div id="playerConflictNotice" class="player-notice warn hidden" role="alert">
+            <span id="playerConflictText"></span>
+            <button id="playerReloadBtn" type="button" class="btn secondary small">Tải vị trí mới nhất</button>
+          </div>
+          <div class="player-current">
+            <div class="player-now-head">
+              <span class="player-now-label"><i aria-hidden="true"></i>Đang đọc</span>
+              <span class="hint">Bấm vào một câu bên dưới để nghe từ câu đó</span>
+            </div>
+            <p id="playerCurrentSentence" class="player-sentence"></p>
+            <div class="player-current-meta">
+              <p id="playerVoiceActual" class="hint"></p>
+              <p id="playerMonitor" class="hint"></p>
+            </div>
+            <div class="player-segments-head">
+              <label class="check">
+                <input id="playerAutoScroll" type="checkbox" checked />
+                Tự cuộn theo đoạn đang đọc
+              </label>
+              <span class="hint player-shortcuts">Phím tắt: <kbd>Space</kbd> phát/dừng · <kbd>←</kbd>/<kbd>→</kbd> đổi đoạn · <kbd>Shift+←</kbd>/<kbd>→</kbd> đổi chương · <kbd>Shift+&gt;</kbd>/<kbd>&lt;</kbd> đổi tốc độ</span>
+            </div>
+            <div id="playerSegments" class="player-segments" role="group" aria-label="Các đoạn trong chương — bấm để nghe từ đoạn đó"></div>
+          </div>
+          <audio id="playerAudio" preload="auto"></audio>
+        </section>
+      </section>
+
+      <section id="readerView" class="view reader-view hidden" role="tabpanel" aria-labelledby="tabReader">
+        <section id="readerShelf" class="reader-shelf">
+          <div class="reader-shelf-heading">
+            <div><p class="reader-eyebrow">KỆ SÁCH CỦA BẠN</p><h2>Đọc sách</h2></div>
+            <p id="readerShelfStatus" class="hint" role="status" aria-live="polite">Đang tải truyện…</p>
+          </div>
+          <div id="readerBookshelf" class="reader-bookshelf"></div>
+        </section>
+
+        <section id="bookReader" class="book-reader hidden" aria-label="Trang đọc sách">
+          <div id="readerRevealZone" class="reader-reveal-zone" aria-hidden="true"></div>
+          <header id="readerToolbar" class="reader-toolbar">
+            <button id="readerBack" class="reader-icon-button" type="button">← Kệ sách</button>
+            <div class="reader-toolbar-title"><strong id="readerBookTitle">Đang mở sách</strong><span id="readerChapterLabel"></span></div>
+            <div class="reader-toolbar-actions">
+              <button id="readerOpenToc" class="reader-icon-button" type="button" aria-expanded="false">☷ Mục lục</button>
+              <button id="readerOpenSettings" class="reader-icon-button" type="button" aria-expanded="false">Aa Cài đặt</button>
+            </div>
+          </header>
+          <div id="readerStage" class="reader-stage" data-mode="scroll">
+            <div id="readerPageStrip" class="reader-page-strip">
+              <article id="readerText" class="reader-text"></article>
+            </div>
+          </div>
+          <footer id="readerFooter" class="reader-footer">
+            <button id="readerPrev" class="reader-icon-button" type="button">← Trước</button>
+            <span id="readerPageStatus" aria-live="polite"></span>
+            <button id="readerNext" class="reader-icon-button" type="button">Sau →</button>
+          </footer>
+          <div id="readerScrim" class="reader-scrim hidden"></div>
+          <aside id="readerToc" class="reader-drawer reader-toc" aria-label="Mục lục" aria-hidden="true">
+            <div class="reader-drawer-head"><h2>Mục lục</h2><button id="readerCloseToc" class="reader-icon-button" type="button" aria-label="Đóng mục lục">×</button></div>
+            <label class="reader-search-label" for="readerChapterSearch">Tìm chương</label>
+            <input id="readerChapterSearch" class="reader-search" type="search" placeholder="Tên hoặc số chương" />
+            <ol id="readerChapterList" class="reader-chapter-list"></ol>
+          </aside>
+          <aside id="readerSettings" class="reader-drawer reader-settings" aria-label="Cài đặt đọc" aria-hidden="true">
+            <div class="reader-drawer-head"><h2>Giao diện đọc</h2><button id="readerCloseSettings" class="reader-icon-button" type="button" aria-label="Đóng cài đặt">×</button></div>
+            <label>Cỡ chữ <span id="readerFontSizeValue">20 px</span><input id="readerFontSize" type="range" min="16" max="34" step="1" value="20" /></label>
+            <label>Phông chữ<select id="readerFontFamily"><option value="Georgia, 'Noto Serif', serif">Georgia</option><option value="'Noto Serif', Georgia, serif">Noto Serif</option><option value="'Liberation Serif', Georgia, serif">Liberation Serif</option></select></label>
+            <label>Giãn dòng <span id="readerLineHeightValue">1.8</span><input id="readerLineHeight" type="range" min="1.45" max="2.2" step="0.05" value="1.8" /></label>
+            <label>Độ rộng<select id="readerWidth"><option value="620">Hẹp</option><option value="720" selected>Vừa</option><option value="850">Rộng</option></select></label>
+            <label>Nền<select id="readerTheme"><option value="auto" selected>Theo theme app</option><option value="light">Sáng</option><option value="paper">Giấy ngà</option><option value="dark">Tối</option></select></label>
+            <label>Kiểu đọc<select id="readerMode"><option value="scroll">Cuộn dọc</option><option value="page">Lật trang</option></select></label>
+          </aside>
+        </section>
+      </section>
+
+      <section id="pasteView" class="view hidden" role="tabpanel" aria-labelledby="tabPaste">
+        <section class="layout">
+          <div class="panel">
+            <div id="dropzone" class="dropzone" tabindex="0" aria-label="Khu vực dán ảnh">
+              <div class="drop-icon" aria-hidden="true">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3" />
+                  <circle cx="8.5" cy="8.5" r="1.5" />
+                  <path d="M21 15l-4.5-4.5L7 20" />
+                </svg>
+              </div>
+              <p class="drop-title">Dán ảnh vào đây</p>
+              <p class="drop-hint">
+                Nhấn <kbd>Ctrl</kbd> + <kbd>V</kbd> để dán ảnh chụp màn hình / clipboard, hoặc kéo thả file ảnh vào
+              </p>
+              <div class="drop-actions">
+                <button id="pasteBtn" type="button" class="btn secondary">📋 Dán từ clipboard</button>
+                <label class="btn secondary">
+                  📁 Chọn ảnh
+                  <input id="fileInput" type="file" accept="image/*" hidden />
+                </label>
+              </div>
+            </div>
+
+            <div id="previewWrap" class="preview hidden">
+              <img id="preview" alt="Ảnh đã chọn" />
+            </div>
+
+            <div id="status" class="status" role="status" aria-live="polite">Sẵn sàng — dán ảnh để bắt đầu.</div>
+          </div>
+
+          <div class="panel result-panel">
+            <div class="field">
+              <label for="voice">Giọng đọc</label>
+              <select id="voice">
+                <option value="vieneu:Mai Anh" selected>Nữ — Mai Anh (cục bộ, miền Bắc)</option>
+                <option value="vieneu:Thùy Dung">Nữ — Thùy Dung (cục bộ, miền Nam)</option>
+                <option value="vieneu:Hải Đăng">Nam — Hải Đăng (cục bộ, miền Bắc)</option>
+                <option value="vi-VN-HoaiMyNeural">Nữ — Hoài My (Microsoft Edge, online)</option>
+                <option value="vi-VN-NamMinhNeural">Nam — Nam Minh (Microsoft Edge, online)</option>
+              </select>
+              <p class="hint">Giọng cục bộ chạy ngay trên máy, không phụ thuộc mạng. Giọng Edge là dịch vụ online của Microsoft, có thể lỗi từ một số mạng.</p>
+            </div>
+
+            <div class="field">
+              <label for="speed">Tốc độ: <span id="speedVal">1.0x</span></label>
+              <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1" />
+            </div>
+
+            <div class="options-row">
+              <label class="check">
+                <input id="autoRead" type="checkbox" checked />
+                Tự động đọc sau khi nhận ảnh
+              </label>
+              <button id="historyBtn" type="button" class="btn secondary small">🕘 Lịch sử</button>
+            </div>
+
+            <div class="field grow">
+              <div class="field-head">
+                <label for="text">Chữ nhận dạng được (sửa được nếu cần)</label>
+                <button id="copyBtn" type="button" class="btn secondary small" disabled>📋 Sao chép</button>
+              </div>
+              <div id="textWrap" class="text-wrap">
+                <div id="textMirror" class="text-mirror" aria-hidden="true"></div>
+                <textarea
+                  id="text"
+                  placeholder="Chữ trong ảnh sẽ hiện ở đây…"
+                  spellcheck="false"
+                ></textarea>
+              </div>
+            </div>
+
+            <div class="actions">
+              <button id="readBtn" type="button" class="btn primary" disabled>▶ Đọc to</button>
+              <button id="pauseBtn" type="button" class="btn secondary" disabled>⏸ Tạm dừng</button>
+              <button id="stopBtn" type="button" class="btn danger" disabled>■ Dừng</button>
+              <a id="downloadLink" class="btn secondary disabled" download="doc-voice.mp3" aria-disabled="true">⬇ Tải MP3</a>
+            </div>
+
+            <audio id="player" class="player" controls preload="metadata"></audio>
+          </div>
+        </section>
       </section>
     </main>
 
@@ -116,6 +565,12 @@
     </div>
 
     <div id="toast" class="toast" role="alert"></div>
+    <script src="/theme.js"></script>
+    <script src="/settings.js"></script>
+    <script src="/music.js?v=20261231-music-redesign"></script>
     <script src="/app.js"></script>
+    <script src="/player.js"></script>
+    <script src="/library.js"></script>
+    <script src="/reader.js"></script>
   </body>
 </html>

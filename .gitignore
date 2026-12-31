@@ -21,3 +21,6 @@ android/local.properties
 android/.idea/
 *.iml
 android/captures/
+
+# APK phát hành (đính kèm GitHub Releases, không commit vào git)
+dist/

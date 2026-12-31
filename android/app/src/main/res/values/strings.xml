@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">VoxLens</string>
     <string name="app_label">Đọc ảnh thành tiếng</string>
+    <string name="server_mode_title">Máy chủ VoxLens — đầy đủ tính năng</string>
+    <string name="server_mode_hint">Mở bản web trên laptop đang chạy VoxLens (cùng Wi-Fi): thư viện truyện, nhạc YouTube, giọng đọc AI… Bản ngoại tuyến bên dưới vẫn dùng được khi không có mạng.</string>
     <string name="tagline">Đọc ảnh tiếng Việt thành giọng nói</string>
     <string name="image_hint">Chọn ảnh, chụp ảnh, dán ảnh hoặc chia sẻ ảnh từ ứng dụng khác</string>
     <string name="cd_preview">Ảnh đã chọn</string>
