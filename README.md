@@ -75,15 +75,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 4. App tự tạo giọng đọc và phát luôn — âm thanh bắt đầu sau đoạn đầu tiên (thường vài giây), các đoạn sau được chuẩn bị tiếp trong lúc đang phát. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x (được nhớ cho lần sau), bật/tắt **Tự động đọc sau khi nhận ảnh**, bấm **Đọc to** để đọc lại, **Tạm dừng / Tiếp tục**, **Dừng**, hoặc **Tải MP3** để lưu file (nút tải sẵn sàng khi toàn bộ đoạn đã được tạo xong). Câu đang đọc được **tô sáng** trong khung chữ; nút **Lịch sử** mở lại các văn bản đã đọc gần đây (lưu trong trình duyệt, tối đa 30 mục).
 5. Trên Windows, dừng server nền: `Stop-Process -Id (Get-Content .\server.pid)` (PowerShell).
 
-## Android (APK native, ngoại tuyến)
+## Android (APK native, ngoại tuyến + chế độ máy chủ)
 
-App Android native nằm trong thư mục [`android/`](android/) (Java, không WebView, không cần server Python/Node, không cần WSL):
+App Android native nằm trong thư mục [`android/`](android/) (Java, Gradle):
 
-- **Android 8.0+ (API 26+)**. APK đã gồm sẵn model OCR **ML Kit Text Recognition v2 (Latin, bundled)** — nhận dạng tiếng Việt có dấu ngay trên máy, không gọi mạng, không cần Google Play Services. Ứng dụng **không xin quyền Internet**.
+- **Hai chế độ:** bản **ngoại tuyến** đọc ảnh bằng OCR/TTS ngay trên máy, không cần server; và nút **Máy chủ VoxLens — đầy đủ tính năng** mở bản web trên laptop trong WebView (cần laptop đang chạy `./start.sh` và điện thoại cùng Wi-Fi, mở `http://<IP-LAN>:8787`). Chế độ máy chủ có đủ thư viện truyện, nhạc YouTube (yt-dlp), VieNeu/Edge TTS, kiểm tra giọng, hội thoại… như trên laptop; đổi địa chỉ máy chủ bằng cách bấm vào URL trên thanh trên cùng. Khi laptop tắt hoặc khác Wi-Fi, app hiện trang báo lỗi và bạn vẫn dùng được bản ngoại tuyến.
+- **Android 8.0+ (API 26+)**. APK đã gồm sẵn model OCR **ML Kit Text Recognition v2 (Latin, bundled)** — nhận dạng tiếng Việt có dấu ngay trên máy, không gọi mạng, không cần Google Play Services.
 - **Giọng đọc:** dùng **TextToSpeech tiếng Việt (`vi-VN`)** của hệ thống Android (Google Speech Services / giọng TTS đã cài trên máy). App tự kiểm tra; nếu máy chưa có giọng `vi-VN`, app hiện hướng dẫn vào **Cài đặt → Ngôn ngữ & đầu vào → Chuyển văn bản thành giọng nói** để tải giọng tiếng Việt (sau khi tải xong, đọc offline bình thường). Tốc độ đọc 0.5x–1.5x.
 - **Cách dùng:** bấm **Chọn ảnh**, **Chụp ảnh** (mở app máy ảnh rồi chụp) hoặc **Dán ảnh** từ bộ nhớ tạm, hoặc chia sẻ/mở ảnh từ app khác (Gallery, Files, Zalo, Chrome…). App OCR ảnh, điền chữ vào khung (sửa được), rồi tự đọc to (có thể tắt **Tự động đọc sau khi nhận ảnh**). Có **Đọc to**, **Tạm dừng / Tiếp tục**, **Dừng**, **Sao chép**, **Lịch sử** (lưu 30 văn bản gần nhất trên máy); tốc độ đọc và tùy chọn tự động đọc được nhớ giữa các lần mở app.
 - **Nghe nền + điều khiển:** khi bấm **Đọc to**, app chạy foreground service với thông báo điều khiển **(Câu trước, Tạm dừng/Tiếp tục, Câu sau, Dừng)** và MediaSession (tai nghe / màn hình khóa). Có thể thoát ra màn hình chính hoặc khóa máy mà giọng đọc vẫn tiếp tục; câu đang đọc được tô sáng trong khung văn bản. Android 13+ sẽ hỏi quyền **Thông báo** cho điều khiển này (từ chối vẫn đọc được).
-- **Quyền:** ngoài quyền thông báo và foreground service phát media, app không xin quyền mạng, danh bạ, vị trí hay bộ nhớ; ảnh chụp được ghi vào bộ nhớ cache riêng của app qua FileProvider.
+- **Quyền:** ngoài quyền thông báo, foreground service phát media và **Internet** (chỉ dùng cho chế độ máy chủ LAN; bản ngoại tuyến không gọi mạng), app không xin quyền danh bạ, vị trí hay bộ nhớ; ảnh chụp được ghi vào bộ nhớ cache riêng của app qua FileProvider. Chế độ máy chủ dùng HTTP trong mạng LAN nên chỉ bật khi bạn dùng Wi-Fi tin cậy; không mở cổng máy chủ ra Internet công khai.
 - **Chất lượng OCR:** ML Kit Latin đọc tốt chữ in tiếng Việt có dấu nhưng không chính xác bằng pipeline VietOCR trên PC; chữ mờ/nghiêng vẫn có thể sai — hãy sửa trực tiếp khung chữ trước khi nghe.
 - **Tải APK:** tải file trong [GitHub Releases](https://github.com/phamminhdang429/vox-lens/releases) (hoặc tự build bên dưới), rồi cài (bật “Cài đặt từ nguồn không xác định”). Khi build debug, APK ký bằng debug key nên cài trực tiếp được.
 - **Tự build:**
@@ -168,7 +169,7 @@ Biến môi trường tùy chọn:
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `PORT` | `8787` | Cổng HTTP |
-| `HOST` | `127.0.0.1` | Địa chỉ lắng nghe (chỉ nên để localhost) |
+| `HOST` | `0.0.0.0` (qua `start.sh`) | Địa chỉ lắng nghe; dùng `HOST=127.0.0.1 ./start.sh` để chỉ cho phép truy cập trên máy này |
 | `VIETOCR_PYTHON` | `.venv-vietocr/bin/python` | Python chạy OCR chính |
 | `VIETOCR_WEIGHTS` | `models/vietocr/vgg_transformer.pth` | Đường dẫn model VietOCR |
 | `VIENEU_PYTHON` | `.venv-vieneu/bin/python` | Python chạy VieNeu-TTS |
@@ -190,8 +191,9 @@ Biến môi trường tùy chọn:
 - OCR chậm: ảnh càng nhiều dòng càng lâu; bấm **Dừng** để hủy. Nếu chỉ muốn đọc nhanh, cắt ảnh gọn hơn.
 - OCR sai nhiều: dùng ảnh chụp rõ, chữ to, ít nghiêng; hoặc sửa trực tiếp trong khung chữ rồi bấm **Đọc to**.
 - Cổng đang bận: `PORT=9000 ./start.sh` (và mở đúng cổng đó).
+- **Mở trên điện thoại:** kết nối điện thoại và máy chạy VoxLens vào cùng Wi-Fi, rồi mở URL mạng LAN được in trong log khởi động (dạng `http://<địa-chỉ-LAN>:8787`). Nếu không kết nối được, kiểm tra tường lửa trên máy có cho phép kết nối vào cổng này trong mạng riêng hay không. App không có đăng nhập: bất kỳ ai trên mạng LAN đều có thể truy cập thư viện và API, vì vậy chỉ bật khi bạn tin cậy mạng đang dùng.
 - Không chạy được `./start.sh`: kiểm tra quyền thực thi `chmod +x start.sh scripts/*.sh`.
-- **Bảo mật:** app không có đăng nhập và đọc file ảnh do người dùng gửi lên. Chỉ chạy trên `127.0.0.1`; đừng mở ra Internet công khai nếu chưa thêm xác thực/giới hạn.
+- **Bảo mật:** app không có đăng nhập và đọc file ảnh do người dùng gửi lên. Không mở ra Internet công khai nếu chưa thêm xác thực/giới hạn.
 - **Windows:** nếu `install.ps1` báo thiếu `winget`, cài Node.js LTS (>= 18) và ffmpeg thủ công rồi chạy lại; nếu PowerShell chặn script, dùng đúng lệnh có `-ExecutionPolicy Bypass`. Xem lỗi server ở `server.log` / `server.err.log`. Nếu `server.log` báo lỗi đường dẫn Python, kiểm tra các thư mục `.venv\Scripts\python.exe`, `.venv-vieneu\Scripts\python.exe`, `.venv-vietocr\Scripts\python.exe` tồn tại (chạy lại `install.ps1`). Dừng server: `Stop-Process -Id (Get-Content .\server.pid)`.
 - **Android:** nếu bấm **Đọc to** mà báo chưa có giọng tiếng Việt ngoại tuyến, vào **Cài đặt → Ngôn ngữ & đầu vào → Chuyển văn bản thành giọng nói → Google Speech Services (hoặc engine TTS đang dùng) → Tải dữ liệu giọng nói → Tiếng Việt**, tải xong rồi mở lại app. Nếu OCR sai dấu, sửa trực tiếp trong khung chữ rồi bấm **Đọc to**; ảnh càng rõ và chữ càng to càng chính xác. Không thấy nút điều khiển khi nghe nền: kiểm tra đã cho phép **Thông báo** cho VoxLens (Cài đặt → Ứng dụng → VoxLens → Thông báo) và tắt tối ưu pin nếu hãng điện thoại tự dừng dịch vụ nền. App không cần mạng và không có quyền Internet.
 

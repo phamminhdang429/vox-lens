@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="server_back">← Ngoại tuyến</string>
+    <string name="server_reload">Tải lại</string>
+    <string name="server_title_fallback">Máy chủ VoxLens</string>
+    <string name="server_dialog_title">Máy chủ VoxLens trên laptop</string>
+    <string name="server_dialog_hint">Điện thoại và laptop cần dùng cùng Wi-Fi, và VoxLens phải đang chạy trên laptop.</string>
+    <string name="server_connect">Kết nối</string>
+    <string name="server_cancel">Hủy</string>
+    <string name="server_invalid_url">Địa chỉ máy chủ không hợp lệ. Hãy nhập URL bắt đầu bằng http:// hoặc https://.</string>
+    <string name="server_error_title">Không kết nối được</string>
+    <string name="server_error_body">Không thể kết nối tới máy chủ VoxLens trên laptop. Hãy kiểm tra điện thoại và laptop đang dùng cùng Wi-Fi, máy chủ đang chạy, rồi nhấn Tải lại.</string>
+</resources>

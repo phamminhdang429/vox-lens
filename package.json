@@ -5,6 +5,7 @@
   "description": "Dán ảnh tiếng Việt -> nhận dạng chữ (OCR) -> đọc to bằng giọng tiếng Việt cục bộ hoặc Microsoft Edge.",
   "license": "MIT",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test test/"
   }
 }

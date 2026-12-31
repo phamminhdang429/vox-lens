@@ -6,6 +6,8 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT="${PORT:-8787}"
+HOST="${HOST:-0.0.0.0}"
+export HOST
 URL="http://127.0.0.1:${PORT}"
 OPEN_BROWSER=1
 
