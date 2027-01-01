@@ -53,6 +53,7 @@
     if (persist) {
       saveTail = saveTail.then(async () => {
         status.textContent = "Đang lưu cài đặt…";
+        status.dataset.kind = "busy";
         const response = await fetch("/api/settings", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -61,8 +62,10 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || "Không lưu được cài đặt VieNeu.");
         status.textContent = `Đã lưu: ${label(config)}`;
+        status.dataset.kind = "ok";
       }).catch((err) => {
         status.textContent = err.message;
+        status.dataset.kind = "error";
       });
     }
   }
@@ -104,6 +107,8 @@
       localStorage.setItem(syncKey, JSON.stringify({ token }));
       syncButton.disabled = true;
       syncStatus.textContent = "Đang đồng bộ…";
+      syncStatus.dataset.kind = "busy";
+      syncButton.setAttribute("aria-busy", "true");
       try {
         const now = Date.now();
         const history = readLocal("voxlens.history.v1", []);
@@ -142,10 +147,13 @@
           }
         }
         syncStatus.textContent = "Đã đồng bộ";
+        syncStatus.dataset.kind = "ok";
       } catch (err) {
         syncStatus.textContent = err.message || "Không thể đồng bộ.";
+        syncStatus.dataset.kind = "error";
       } finally {
         syncButton.disabled = false;
+        syncButton.removeAttribute("aria-busy");
       }
     });
   }

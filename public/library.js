@@ -51,6 +51,7 @@
       const selected = tab.dataset.view === target;
       tab.classList.toggle("active", selected);
       tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
     }
     if (target === "reader") {
       window.VoxLensPlayer?.leave();
@@ -62,6 +63,18 @@
 
   for (const tab of tabs) {
     tab.addEventListener("click", () => switchView(tab.dataset.view));
+    tab.addEventListener("keydown", (event) => {
+      const index = tabs.indexOf(tab);
+      let next = index;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      tabs[next].focus();
+      switchView(tabs[next].dataset.view);
+    });
   }
 
   function setLibraryStatus(message, kind = "") {

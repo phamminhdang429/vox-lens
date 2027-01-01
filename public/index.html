@@ -7,15 +7,21 @@
     <title>VoxLens — Thư viện truyện & đọc ảnh thành tiếng</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <script>try{var t=localStorage.getItem("voxlens.theme.v1");if(t==="muc"||t==="nga"||t==="ngoc"||t==="noel")document.documentElement.dataset.t=t;}catch(e){}</script>
-    <link rel="stylesheet" href="/style.css?v=20261231-mobile" />
+    <link rel="stylesheet" href="/style.css?v=20270101-topchrome" />
   </head>
   <body>
     <div id="appSnow" class="app-snow" aria-hidden="true" hidden></div>
     <main class="app">
       <header class="header">
         <div class="header-main">
-          <div class="logo">📖</div>
-          <div>
+          <div class="logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 7v14" />
+              <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+            </svg>
+          </div>
+          <div class="brand-copy">
+            <p class="brand-kicker">Thư viện &amp; giọng đọc AI</p>
             <h1>VoxLens</h1>
             <p class="sub">
               Thư viện truyện đọc bằng giọng AI, cùng công cụ dán ảnh hoặc chữ để đọc thành tiếng.
@@ -27,7 +33,7 @@
           <div class="theme-picker">
             <button id="themeToggleBtn" class="theme-pill theme-toggle" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu">
               <span id="themeToggleDot" class="theme-dot" aria-hidden="true"></span>
-              <span>Theme: <strong id="themeToggleLabel">Mực đêm</strong></span>
+              <span>Giao diện: <strong id="themeToggleLabel">Mực đêm</strong></span>
             </button>
             <div id="themeMenu" class="theme-menu" role="menu" aria-label="Chọn giao diện" hidden>
               <button type="button" class="theme-option" role="menuitemradio" aria-checked="false" data-app-theme="muc">
@@ -194,22 +200,32 @@
         <audio id="musicAudio" preload="metadata"></audio>
       </section>
 
-      <section class="panel settings-panel" aria-label="Cài đặt giọng VieNeu">
-        <label for="vieneuConfig">Cấu hình VieNeu mặc định
-          <select id="vieneuConfig">
-            <option value="nano">v3 Nano — nhanh</option>
-            <option value="fp32">v3 Turbo — fp32</option>
-            <option value="int8">v3 Turbo — int8</option>
-          </select>
-        </label>
-        <span id="settingsStatus" class="hint" role="status" aria-live="polite">Mặc định: v3 Nano</span>
-        <div class="sync-settings" aria-label="Đồng bộ">
-          <strong>Đồng bộ</strong>
-          <label for="syncToken">Mã đồng bộ (nếu có)
-            <input id="syncToken" type="password" autocomplete="off" placeholder="Không bắt buộc">
-          </label>
-          <button id="syncNow" type="button">Đồng bộ ngay</button>
-          <span id="syncStatus" class="hint" role="status" aria-live="polite"></span>
+      <section class="panel settings-panel" aria-label="Cài đặt và đồng bộ">
+        <div class="setting-block setting-voice">
+          <div class="setting-head">
+            <span class="setting-eyebrow">Giọng đọc</span>
+            <label for="vieneuConfig">Cấu hình VieNeu mặc định</label>
+          </div>
+          <div class="setting-row">
+            <select id="vieneuConfig" aria-describedby="settingsStatus">
+              <option value="nano">v3 Nano — nhanh</option>
+              <option value="fp32">v3 Turbo — fp32</option>
+              <option value="int8">v3 Turbo — int8</option>
+            </select>
+            <span id="settingsStatus" class="setting-status hint" role="status" aria-live="polite">Mặc định: v3 Nano</span>
+          </div>
+        </div>
+        <div class="sync-settings" role="group" aria-label="Đồng bộ">
+          <div class="setting-head">
+            <span class="setting-eyebrow">Thiết bị</span>
+            <strong>Đồng bộ</strong>
+          </div>
+          <div class="setting-row sync-row">
+            <label class="sr-only" for="syncToken">Mã đồng bộ (nếu có)</label>
+            <input id="syncToken" type="password" autocomplete="off" placeholder="Mã đồng bộ (nếu có)" aria-describedby="syncStatus" />
+            <button id="syncNow" type="button">Đồng bộ ngay</button>
+            <span id="syncStatus" class="setting-status sync-status hint" role="status" aria-live="polite"></span>
+          </div>
         </div>
       </section>
 
@@ -222,8 +238,12 @@
           role="tab"
           aria-selected="true"
           aria-controls="libraryView"
+          tabindex="0"
         >
-          🎧 Nghe AI
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+          </svg>
+          <span>Nghe AI</span>
         </button>
         <button
           type="button"
@@ -233,8 +253,13 @@
           role="tab"
           aria-selected="false"
           aria-controls="readerView"
+          tabindex="-1"
         >
-          📖 Đọc sách
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 7v14" />
+            <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+          </svg>
+          <span>Đọc sách</span>
         </button>
         <button
           type="button"
@@ -244,25 +269,41 @@
           role="tab"
           aria-selected="false"
           aria-controls="pasteView"
+          tabindex="-1"
         >
-          🖼 Ảnh &amp; văn bản
+          <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="3" rx="2" />
+            <circle cx="9" cy="9" r="2" />
+            <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+          </svg>
+          <span>Ảnh &amp; văn bản</span>
         </button>
       </nav>
 
       <section id="libraryView" class="view" role="tabpanel" aria-labelledby="tabLibrary">
         <div class="panel library-add">
           <form id="addStoryForm" class="url-form">
-            <label for="storyUrl">Thêm truyện từ truyenfull.live</label>
+            <div class="add-story-head">
+              <label for="storyUrl">Thêm truyện từ truyenfull.live</label>
+              <span class="add-story-hint">Dán liên kết trang giới thiệu để bắt đầu nghe.</span>
+            </div>
             <div class="url-row">
-              <input
-                id="storyUrl"
-                name="url"
-                type="url"
-                inputmode="url"
-                autocomplete="off"
-                spellcheck="false"
-                placeholder="Dán link trang giới thiệu truyện, VD: https://truyenfull.live/ten-truyen/"
-              />
+              <div class="url-field">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                </svg>
+                <input
+                  id="storyUrl"
+                  name="url"
+                  type="url"
+                  inputmode="url"
+                  autocomplete="off"
+                  spellcheck="false"
+                  required
+                  placeholder="https://truyenfull.live/ten-truyen/"
+                />
+              </div>
               <button id="addStoryBtn" type="submit" class="btn primary">Thêm truyện</button>
             </div>
           </form>
