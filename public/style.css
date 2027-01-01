@@ -1693,7 +1693,8 @@ input[type="range"] {
   gap: 10px;
   flex-wrap: wrap;
 }
-.music-repeat-btn {
+.music-repeat-btn,
+.music-order-select {
   padding: 6px 11px;
   font: inherit;
   font-size: 12px;
@@ -1704,15 +1705,18 @@ input[type="range"] {
   cursor: pointer;
   transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
+.music-order-select { max-width: 100%; }
 @media (hover: hover) and (pointer: fine) {
-  .music-repeat-btn:hover:not(:disabled) { background: var(--soft-bg-hover); }
+  .music-repeat-btn:hover:not(:disabled),
+  .music-order-select:hover:not(:disabled) { background: var(--soft-bg-hover); }
 }
 .music-repeat-btn[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ac) 16%, transparent);
   border-color: color-mix(in srgb, var(--ac) 55%, transparent);
   color: var(--ac);
 }
-.music-repeat-btn:disabled { opacity: .42; cursor: default; }
+.music-repeat-btn:disabled,
+.music-order-select:disabled { opacity: .42; cursor: default; }
 .music-volume {
   display: flex;
   align-items: center;

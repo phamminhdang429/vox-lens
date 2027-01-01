@@ -106,6 +106,10 @@
               </div>
 
               <div class="music-extra">
+                <select id="musicOrder" class="music-order-select" aria-label="Thứ tự phát nhạc" title="Thứ tự phát nhạc">
+                  <option value="list">Thứ tự: Danh sách</option>
+                  <option value="shuffle">Thứ tự: Ngẫu nhiên</option>
+                </select>
                 <button id="musicRepeat" type="button" class="music-repeat-btn" aria-pressed="false" title="Chế độ lặp">🔁 Lặp: Tắt</button>
                 <label class="music-volume" for="musicVolume">
                   <span aria-hidden="true">🔊</span>
@@ -575,7 +579,7 @@
     <div id="toast" class="toast" role="alert"></div>
     <script src="/theme.js"></script>
     <script src="/settings.js"></script>
-    <script src="/music.js?v=20261231-music-redesign"></script>
+    <script src="/music.js?v=20270101-music-order"></script>
     <script src="/app.js"></script>
     <script src="/player.js"></script>
     <script src="/library.js"></script>

@@ -47,12 +47,14 @@
   const prevButton = byId("musicPrev");
   const nextButton = byId("musicNext");
   const repeatButton = byId("musicRepeat");
+  const orderSelect = byId("musicOrder");
   const volumeInput = byId("musicVolume");
   const volumeVal = byId("musicVolumeVal");
   const status = byId("musicStatus");
 
   const STORE_KEY = "voxlens.music.v1";
   const repeatModes = ["off", "all", "one"];
+  const orderModes = ["list", "shuffle"];
   const mprisLoopMap = { off: "None", all: "Playlist", one: "Track" };
   const mprisLoopReverse = { None: "off", Playlist: "all", Track: "one" };
   const EQ_DELAYS = [-0.0, -0.35, -0.12, -0.5, -0.22];
@@ -71,6 +73,9 @@
 
   let tracks = [];
   let repeat = "off";
+  let order = "list";
+  let shuffleQueue = [];
+  let shuffleHistory = [];
   let source = "local";
   let trackMeta = {};
   let savedTime = 0;
@@ -103,6 +108,7 @@
   catch { saved = {}; }
   if (saved.durations && typeof saved.durations === "object") durations = saved.durations;
   if (saved.source === "mpris" || saved.source === "youtube") source = saved.source;
+  if (saved.order === "shuffle") order = "shuffle";
   if (typeof saved.mprisBus === "string") selectedBus = saved.mprisBus;
   if (saved.trackMeta && typeof saved.trackMeta === "object") trackMeta = saved.trackMeta;
 
@@ -140,6 +146,7 @@
         time: Number.isFinite(position) ? position : 0,
         volume: targetVolume,
         repeat,
+        order,
         source,
         mprisBus: selectedBus,
         durations,
@@ -193,6 +200,69 @@
     repeat = repeatModes.includes(value) ? value : "off";
     if (source !== "mpris") updateRepeatUi(repeat);
     if (save) persist();
+  }
+
+  function shuffled(names) {
+    const copy = names.slice();
+    for (let i = copy.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function refillShuffle(currentName) {
+    shuffleQueue = shuffled(tracks.map((track) => track.name).filter((name) => name !== currentName));
+  }
+
+  function resetShuffle(currentName) {
+    refillShuffle(currentName);
+    shuffleHistory = [];
+  }
+
+  function pruneShuffle() {
+    const names = new Set(tracks.map((track) => track.name));
+    shuffleQueue = shuffleQueue.filter((name) => names.has(name));
+    shuffleHistory = shuffleHistory.filter((name) => names.has(name));
+  }
+
+  function setOrder(value, save = true) {
+    order = orderModes.includes(value) ? value : "list";
+    if (order === "shuffle") resetShuffle(trackSelect.value);
+    else {
+      shuffleQueue = [];
+      shuffleHistory = [];
+    }
+    if (orderSelect) orderSelect.value = order;
+    if (save) persist();
+  }
+
+  function nextShuffleName({ auto = false } = {}) {
+    const current = trackSelect.value;
+    pruneShuffle();
+    shuffleQueue = shuffleQueue.filter((name) => name !== current);
+    let next = shuffleQueue.shift();
+    if (!next) {
+      if (auto && repeat !== "all") return null;
+      if (tracks.length <= 1) return tracks.length ? current : null;
+      refillShuffle(current);
+      next = shuffleQueue.shift();
+    }
+    if (!next) return null;
+    shuffleHistory.push(current);
+    return next;
+  }
+
+  function prevShuffleName() {
+    pruneShuffle();
+    const current = trackSelect.value;
+    while (shuffleHistory.length) {
+      const previous = shuffleHistory.pop();
+      if (previous === current) continue;
+      shuffleQueue = [current, ...shuffleQueue.filter((name) => name !== current && name !== previous)];
+      return previous;
+    }
+    return null;
   }
 
   function scheduleMprisPolling() {
@@ -758,6 +828,10 @@
       nextButton.disabled = !p || !p.canGoNext;
       playButton.disabled = !p || (!p.canPlay && !p.canPause);
       repeatButton.disabled = !p;
+      if (orderSelect) {
+        orderSelect.disabled = true;
+        orderSelect.title = "App nhạc tự quản lý thứ tự phát";
+      }
       if (p) {
         updateRepeatUi(mprisLoopReverse[p.loopStatus] || "off");
         if (!mprisVolumeBusy && Number.isFinite(p.volume)) {
@@ -776,6 +850,11 @@
       trackSub.hidden = !trackSub.textContent;
       setCoverArt(meta?.art);
       prevButton.disabled = nextButton.disabled = playButton.disabled = repeatButton.disabled = !tracks.length;
+      if (orderSelect) {
+        orderSelect.disabled = !tracks.length;
+        orderSelect.value = order;
+        orderSelect.title = "Thứ tự phát nhạc";
+      }
       updateRepeatUi(repeat);
       renderTracks();
     }
@@ -853,8 +932,11 @@
       savedTime = Math.max(0, Number(position) || 0);
       audio.src = track.url;
       audio.load();
-    } else if (position > 0 && Number.isFinite(audio.duration)) {
-      audio.currentTime = Math.min(position, audio.duration || position);
+    } else {
+      savedTime = 0;
+      if (Number.isFinite(audio.duration)) {
+        audio.currentTime = Math.min(Math.max(0, Number(position) || 0), audio.duration || 0);
+      }
     }
     setStatus("");
     persist();
@@ -913,9 +995,10 @@
     }
   }
 
-  async function selectTrack(name, autoplay) {
+  async function selectTrack(name, autoplay, { preserveShuffle = false } = {}) {
     const previous = trackSelect.value;
     if (name === previous && !audio.paused && !audio.ended) return;
+    if (order === "shuffle" && !preserveShuffle) resetShuffle(name);
     const token = ++transitionToken;
     dialog.classList.add("track-changing");
     if (!audio.paused && !audio.ended) {
@@ -923,7 +1006,7 @@
       if (token !== transitionToken) return;
       audio.pause();
     }
-    const resumePos = name === previous ? audio.currentTime : name === saved.track ? saved.time : 0;
+    const resumePos = name === previous && !audio.ended ? audio.currentTime : 0;
     setTrack(name, resumePos);
     if (autoplay) await startPlayback();
     else audio.volume = targetVolume;
@@ -931,18 +1014,26 @@
     setTimeout(() => dialog.classList.remove("track-changing"), 280);
   }
 
-  async function move(direction) {
+  async function move(direction, { auto = false } = {}) {
     if (source === "mpris") {
       sendMprisControl(direction < 0 ? "prev" : "next");
-      return;
+      return true;
     }
-    if (!tracks.length) return;
-    let next = currentIndex() + direction;
-    if (next < 0 || next >= tracks.length) {
-      if (repeat !== "all") return;
-      next = (next + tracks.length) % tracks.length;
+    if (!tracks.length) return false;
+    let nextName = null;
+    if (order === "shuffle") {
+      nextName = direction < 0 ? prevShuffleName() : nextShuffleName({ auto });
+    } else {
+      let next = currentIndex() + direction;
+      if (next < 0 || next >= tracks.length) {
+        if (repeat !== "all") return false;
+        next = (next + tracks.length) % tracks.length;
+      }
+      nextName = tracks[next]?.name || null;
     }
-    await selectTrack(tracks[next].name, true);
+    if (!nextName) return false;
+    await selectTrack(nextName, true, { preserveShuffle: true });
+    return true;
   }
 
   seekInput.addEventListener("input", () => {
@@ -994,6 +1085,7 @@
     }
     setRepeat(repeatModes[(repeatModes.indexOf(repeat) + 1) % repeatModes.length]);
   });
+  orderSelect?.addEventListener("change", () => setOrder(orderSelect.value));
 
   volumeInput.addEventListener("input", () => {
     const val = Math.max(0, Math.min(1, Number(volumeInput.value)));
@@ -1037,15 +1129,19 @@
     if (source !== "mpris") updateSeekUi();
     if (Date.now() - lastSavedAt > 4000) persist();
   });
-  audio.addEventListener("ended", () => {
+  audio.addEventListener("ended", async () => {
+    if (source === "mpris") return;
+    if (dialog.classList.contains("track-changing")) return;
     if (repeat === "one") {
       audio.currentTime = 0;
       startPlayback();
-    } else if (repeat === "all") {
-      move(1);
-    } else {
+      return;
+    }
+    const advanced = await move(1, { auto: true });
+    if (!advanced && source !== "mpris") {
+      setStatus("Đã phát hết danh sách nhạc.");
       persist();
-      if (source !== "mpris") updateTrackUi();
+      updateTrackUi();
     }
   });
   audio.addEventListener("error", () => {
@@ -1060,6 +1156,7 @@
   volumeInput.value = String(targetVolume);
   setVolumeDisplay(targetVolume);
   setRepeat(saved.repeat, false);
+  setOrder(saved.order, false);
 
   async function loadTracks({ silent = false } = {}) {
     const selectedBefore = trackSelect.value;
@@ -1089,6 +1186,10 @@
         audio.removeAttribute("src");
         audio.load();
         if (source === "local") setStatus(`Chép tệp nhạc vào ${data.musicDir || "~/.voxlens/music/"}`);
+      }
+      if (order === "shuffle") {
+        pruneShuffle();
+        if (!shuffleQueue.length && !shuffleHistory.length) refillShuffle(trackSelect.value);
       }
       renderTracks();
       updateTrackUi();
