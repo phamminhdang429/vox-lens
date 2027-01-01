@@ -7,7 +7,7 @@
     <title>VoxLens — Thư viện truyện & đọc ảnh thành tiếng</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <script>try{var t=localStorage.getItem("voxlens.theme.v1");if(t==="muc"||t==="nga"||t==="ngoc"||t==="noel")document.documentElement.dataset.t=t;}catch(e){}</script>
-    <link rel="stylesheet" href="/style.css?v=20270101-topchrome" />
+    <link rel="stylesheet" href="/style.css?v=20270102-speed" />
   </head>
   <body>
     <div id="appSnow" class="app-snow" aria-hidden="true" hidden></div>
@@ -413,14 +413,14 @@
                 <option value="gtts">gTTS — Google tiếng Việt (nhanh, dự phòng)</option>
               </select>
             </label>
-            <label for="playerSpeed">Tốc độ
-              <select id="playerSpeed" title="Tốc độ đọc (Shift + &gt; hoặc &lt;)">
-                <option value="1" selected>1×</option>
-                <option value="1.25">1.25×</option>
-                <option value="1.5">1.5×</option>
-                <option value="2">2×</option>
-              </select>
-            </label>
+            <div class="player-speed-field">
+              <span id="playerSpeedLabel">Tốc độ đọc</span>
+              <div class="speed-stepper" role="group" aria-labelledby="playerSpeedLabel">
+                <button id="playerSpeedDown" type="button" class="speed-step" aria-label="Giảm tốc độ đọc" title="Giảm tốc độ (Shift + &lt;)">−</button>
+                <output id="playerSpeedVal" class="speed-value" aria-live="polite">1×</output>
+                <button id="playerSpeedUp" type="button" class="speed-step" aria-label="Tăng tốc độ đọc" title="Tăng tốc độ (Shift + &gt;)">+</button>
+              </div>
+            </div>
             <label for="playerSleepTimer">Hẹn giờ tắt
               <select id="playerSleepTimer" title="Tự tạm dừng sau một khoảng thời gian">
                 <option value="off" selected>Tắt</option>
@@ -565,7 +565,7 @@
 
             <div class="field">
               <label for="speed">Tốc độ: <span id="speedVal">1.0x</span></label>
-              <input id="speed" type="range" min="0.5" max="1.5" step="0.05" value="1" />
+              <input id="speed" type="range" min="0.5" max="2" step="0.05" value="1" />
             </div>
 
             <div class="options-row">
@@ -621,8 +621,8 @@
     <script src="/theme.js"></script>
     <script src="/settings.js"></script>
     <script src="/music.js?v=20270101-music-order"></script>
-    <script src="/app.js"></script>
-    <script src="/player.js"></script>
+    <script src="/app.js?v=20270102-speed"></script>
+    <script src="/player.js?v=20270102-speed"></script>
     <script src="/library.js"></script>
     <script src="/reader.js"></script>
   </body>

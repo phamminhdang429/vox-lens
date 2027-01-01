@@ -233,7 +233,7 @@ function loadPrefs() {
     if (typeof prefs.voice === "string" && Array.from(voiceEl.options).some((o) => o.value === prefs.voice)) {
       voiceEl.value = prefs.voice;
     }
-    if (typeof prefs.speed === "number" && prefs.speed >= 0.5 && prefs.speed <= 1.5) {
+    if (typeof prefs.speed === "number" && prefs.speed >= 0.5 && prefs.speed <= 2) {
       speedEl.value = String(prefs.speed);
     }
     if (typeof prefs.autoRead === "boolean") {

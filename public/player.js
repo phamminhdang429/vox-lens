@@ -16,7 +16,9 @@
     seek: byId("playerSeek"),
     time: byId("playerTimeLabel"),
     voice: byId("playerVoice"),
-    speed: byId("playerSpeed"),
+    speedVal: byId("playerSpeedVal"),
+    speedDown: byId("playerSpeedDown"),
+    speedUp: byId("playerSpeedUp"),
     sleepTimer: byId("playerSleepTimer"),
     sleepStatus: byId("playerSleepStatus"),
     autoScroll: byId("playerAutoScroll"),
@@ -51,6 +53,21 @@
   const NEXT_CHAPTER_TARGET_MS = 30000;
   const UNDERRUN_MS = 800;
   const SAVE_INTERVAL_MS = 5000;
+  const MIN_SPEED = 0.5;
+  const MAX_SPEED = 2;
+  const SPEED_STEP = 0.05;
+  const normalizeSpeed = (value) => {
+    const n = Number(value);
+    const clamped = Number.isFinite(n) ? Math.min(MAX_SPEED, Math.max(MIN_SPEED, n)) : 1;
+    const steps = Math.round(clamped / SPEED_STEP);
+    return Math.round(steps * SPEED_STEP * 100) / 100;
+  };
+  const formatSpeed = (value) => `${Number(value.toFixed(2))}×`;
+  function renderSpeed() {
+    if (els.speedVal) els.speedVal.textContent = formatSpeed(state.speed);
+    if (els.speedDown) els.speedDown.disabled = state.speed <= MIN_SPEED;
+    if (els.speedUp) els.speedUp.disabled = state.speed >= MAX_SPEED;
+  }
 
   audio.preservesPitch = true;
   audio.mozPreservesPitch = true;
@@ -1600,16 +1617,9 @@
         setStatus(`Giọng ${prefs.voice.slice(7)} không có trong cấu hình này; đang dùng ${savedVoice.slice(7)}.`, "warn");
       }
     }
-    if (prefs.speed !== undefined) {
-      const s = Number(prefs.speed);
-      if (Number.isFinite(s) && s >= 0.5 && s <= 3) {
-        const match = [...els.speed.options].find((o) => Number(o.value) === s);
-        if (match) els.speed.value = match.value;
-      }
-    }
-    state.requestedVoice = els.voice.value || "vieneu:Mai Anh";
-    state.actualVoice = null;
-    state.speed = Number(els.speed.value) || 1;
+    const savedSpeed = prefs.speed !== undefined ? Number(prefs.speed) : NaN;
+    state.speed = normalizeSpeed(Number.isFinite(savedSpeed) ? savedSpeed : state.speed || 1);
+    renderSpeed();
     state.autoScrollPausedUntil = 0;
     state.rev = story.progressRev ?? progress?.rev ?? 0;
     state.session = { rev: state.rev, conflict: false };
@@ -1866,19 +1876,13 @@
   });
 
   function stepSpeed(direction) {
-    const opts = [...(els.speed?.options || [])];
-    if (!opts.length) return;
-    let idx = opts.findIndex((o) => Number(o.value) === state.speed);
-    if (idx < 0) idx = opts.findIndex((o) => Number(o.value) > state.speed);
-    if (idx < 0) idx = opts.length - 1;
-    const next = opts[Math.max(0, Math.min(opts.length - 1, idx + direction))];
-    if (!next) return;
-    els.speed.value = next.value;
-    changeSpeed(next.value);
+    const next = normalizeSpeed(state.speed + direction * SPEED_STEP);
+    if (next !== state.speed) changeSpeed(next);
   }
 
   function changeSpeed(value) {
-    state.speed = Math.max(0.5, Math.min(3, Number(value) || 1));
+    state.speed = normalizeSpeed(value);
+    renderSpeed();
     savePrefs({ speed: state.speed });
     audio.playbackRate = state.speed;
     audio.defaultPlaybackRate = state.speed;
@@ -1973,7 +1977,8 @@
   els.prev.addEventListener("click", goPrevChapter);
   els.seek.addEventListener("change", onSeekCommit);
   els.voice.addEventListener("change", () => changeVoice(els.voice.value));
-  els.speed.addEventListener("change", () => changeSpeed(els.speed.value));
+  els.speedDown?.addEventListener("click", () => stepSpeed(-1));
+  els.speedUp?.addEventListener("click", () => stepSpeed(1));
   els.sleepTimer?.addEventListener("change", () => setSleepTimer(els.sleepTimer.value));
   els.segments?.addEventListener("click", (event) => {
     const btn = event.target.closest("[data-seg-index]");

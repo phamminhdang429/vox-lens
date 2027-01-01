@@ -72,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
 1. Chụp màn hình hoặc copy ảnh, rồi nhấn **Ctrl + V** ngay trên trang web (hoặc kéo thả ảnh / bấm **Chọn ảnh**).
 2. App tự nhận dạng chữ. Ảnh càng nhiều chữ càng lâu (khoảng 10–30 giây cho một trang đề thi trên CPU); trong lúc chờ có thể bấm **Dừng** để hủy.
 3. Chữ hiện ở khung bên phải, sửa được nếu OCR sai.
-4. App tự tạo giọng đọc và phát luôn — âm thanh bắt đầu sau đoạn đầu tiên (thường vài giây), các đoạn sau được chuẩn bị tiếp trong lúc đang phát. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–1.5x (được nhớ cho lần sau), bật/tắt **Tự động đọc sau khi nhận ảnh**, bấm **Đọc to** để đọc lại, **Tạm dừng / Tiếp tục**, **Dừng**, hoặc **Tải MP3** để lưu file (nút tải sẵn sàng khi toàn bộ đoạn đã được tạo xong). Câu đang đọc được **tô sáng** trong khung chữ; nút **Lịch sử** mở lại các văn bản đã đọc gần đây (lưu trong trình duyệt, tối đa 30 mục).
+4. App tự tạo giọng đọc và phát luôn — âm thanh bắt đầu sau đoạn đầu tiên (thường vài giây), các đoạn sau được chuẩn bị tiếp trong lúc đang phát. Có thể chọn giọng nam/nữ, chỉnh tốc độ 0.5x–2x (được nhớ cho lần sau), bật/tắt **Tự động đọc sau khi nhận ảnh**, bấm **Đọc to** để đọc lại, **Tạm dừng / Tiếp tục**, **Dừng**, hoặc **Tải MP3** để lưu file (nút tải sẵn sàng khi toàn bộ đoạn đã được tạo xong). Câu đang đọc được **tô sáng** trong khung chữ; nút **Lịch sử** mở lại các văn bản đã đọc gần đây (lưu trong trình duyệt, tối đa 30 mục).
 5. Trên Windows, dừng server nền: `Stop-Process -Id (Get-Content .\server.pid)` (PowerShell).
 
 ## Android (APK native: OCR, thư viện truyện ngoại tuyến, đồng bộ + chế độ máy chủ)

@@ -2423,6 +2423,70 @@ input[type="range"] {
   background: var(--card);
   color: var(--text);
 }
+.player-options .player-speed-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--muted);
+}
+.speed-stepper {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  height: 42px;
+  overflow: hidden;
+  background: var(--input-bg);
+  border: 1px solid color-mix(in srgb, var(--mut) 38%, transparent);
+  border-radius: 10px;
+  transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .speed-stepper:hover { border-color: color-mix(in srgb, var(--ac) 62%, transparent); }
+}
+.speed-stepper:focus-within {
+  border-color: var(--ac);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac) 24%, transparent);
+}
+.speed-step {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color .15s ease, transform .1s ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .speed-step:hover:not(:disabled) { background: color-mix(in srgb, var(--ac) 16%, transparent); }
+}
+.speed-step:active:not(:disabled) { transform: scale(.94); }
+.speed-step:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ac);
+}
+.speed-step:disabled { opacity: .32; cursor: default; }
+.speed-value {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  border-inline: 1px solid color-mix(in srgb, var(--mut) 24%, transparent);
+}
 
 /* Notices + status */
 .player-notice {
@@ -2840,6 +2904,7 @@ input[type="range"] {
   }
   .tab { min-height: 44px; }
   .player-options select { height: 44px; }
+  .speed-stepper { grid-template-columns: 44px minmax(0, 1fr) 44px; height: 46px; }
   .music-launcher { min-height: 44px; }
   .music-source-tab { min-height: 44px; }
   .music-ctl-btn, .music-top button { min-width: 44px; min-height: 44px; }
